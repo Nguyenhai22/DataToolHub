@@ -12,6 +12,21 @@ const size = 50
 const chartRowLimit = 100_000
 
 export default function DatabaseWorkspace() {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+    return (
+      <section className="card space-y-4 p-5">
+        <h1 className="text-xl font-semibold">Kết nối cơ sở dữ liệu</h1>
+        <p>Mở DataToolHub trên máy bạn để đăng nhập MySQL hoặc MongoDB qua backend local.</p>
+        <a className="btn-primary inline-flex" href={`http://localhost:5173/database${window.location.search}`}>
+          Mở kết nối cơ sở dữ liệu local
+        </a>
+      </section>
+    )
+  }
+  return <LocalDatabaseWorkspace />
+}
+
+function LocalDatabaseWorkspace() {
   const [params,setParams]=useSearchParams()
   const [engine,setEngine]=useState<Engine>(()=>params.get('engine')==='mongodb'?'mongodb':'mysql')
   const [activeDatabase,setActiveDatabase]=useState(()=>currentDatabase(engine))
