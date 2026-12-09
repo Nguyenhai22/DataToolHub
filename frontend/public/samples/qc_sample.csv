@@ -1,0 +1,9 @@
+﻿Time,Product,Status,Defect_Code
+2026-11-03 06:00:00,poster a3,ok,
+2026-11-03 06:00:00,Poster  A3,Pass,
+2026-11-03 06:00:00,POSTER A3,đạt,
+2026-11-03 06:00:00,decal 10x10,NG,e12
+2026-11-03 06:00:00,Decal 10X10,không đạt, E-05
+2026-11-03 06:00:00,Tem UV,1,e12
+2026-11-03 06:00:00,tem uv,fail,
+2026-11-03 06:00:00,Banner,OK,

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.pytest_cache/
+.DS_Store
+backend/temp/uploads/*
+backend/temp/outputs/*
+backend/temp/*.log
+backend/temp/*.err
+backend/.deps_ok
+!backend/temp/.gitkeep

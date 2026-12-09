@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body {
+  @apply bg-ink-950 font-sans text-fg antialiased;
+  background-image: radial-gradient(900px 420px at 70% -120px, rgba(139, 92, 255, 0.16), transparent 70%);
+  background-attachment: fixed;
+}
+::selection { background: rgba(139, 92, 255, 0.45); }
+* { scrollbar-width: thin; scrollbar-color: #2b2a5c transparent; }
+:focus-visible { outline: 2px solid #b79cff; outline-offset: 2px; }
+
+@layer components {
+  .panel { @apply rounded-xl border border-line bg-ink-800/80; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-uv text-white hover:bg-uv-deep; }
+  .btn-ghost { @apply btn border border-line bg-ink-700/60 text-fg hover:border-uv/60 hover:bg-ink-600; }
+  .input { @apply w-full rounded-lg border border-line bg-ink-900 px-3 py-2 text-sm text-fg placeholder:text-mute/60 focus:border-uv focus:outline-none; }
+  .label { @apply mb-1.5 block text-sm font-medium text-fg; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-mute; }
+}
+@media (prefers-reduced-motion: reduce) { .animate-sweep { animation: none !important; } }

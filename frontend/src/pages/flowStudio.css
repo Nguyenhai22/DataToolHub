@@ -1,0 +1,37 @@
+﻿.flow-surface { background: #100e26; }
+.flow-block { position: relative; width: 100%; height: 100%; }
+.flow-selected { filter: drop-shadow(0 0 5px #b493ff); }
+.flow-shape { position: relative; display: block; width: 100%; height: 100%; border-radius: 6px; }
+.flow-inner { position: absolute; inset: var(--flow-border, 2px); width: auto; height: auto; }
+.flow-label { position: absolute; inset: 8px 12px; display: grid; place-content: center; overflow: hidden; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.22; }
+.flow-start { border-radius: 999px; }
+.flow-event { border-radius: 50%; }
+.flow-decision { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.flow-decision > .flow-label { inset: 18% 21%; }
+.flow-data { clip-path: polygon(13% 0,100% 0,87% 100%,0 100%); }
+.flow-data > .flow-label, .flow-manual > .flow-label { inset-inline: 17%; }
+.flow-database { border-radius: 50% / 20%; }
+.flow-database > .flow-label { inset-block-start: 20%; }
+.flow-database > .flow-inner::before { content: ''; position: absolute; inset: 0 0 auto; height: 20%; border-bottom: 1px solid #baa7e5; border-radius: 50%; }
+.flow-subprocess > .flow-inner { inset-inline: 12px; }
+.flow-document { clip-path: polygon(0 0,100% 0,100% 86%,72% 80%,42% 97%,14% 91%,0 97%); }
+.flow-manual { clip-path: polygon(0 0,100% 0,86% 100%,14% 100%); }
+.flow-note { clip-path: polygon(0 0,87% 0,100% 20%,100% 100%,0 100%); }
+.flow-hexagon { clip-path: polygon(14% 0,86% 0,100% 50%,86% 100%,14% 100%,0 50%); }
+.flow-delay { border-radius: 6px 999px 999px 6px; }
+.flow-connector { border-radius: 50%; }
+.flow-offpage { clip-path: polygon(0 0,100% 0,100% 70%,50% 100%,0 70%); }
+.flow-display { clip-path: polygon(15% 0,88% 0,100% 22%,100% 78%,88% 100%,15% 100%,0 50%); }
+.flow-hexagon > .flow-label, .flow-display > .flow-label { inset-inline: 17%; }
+.flow-offpage > .flow-label { inset-block-end: 23%; }
+.flow-surface .react-flow__handle { width: 9px; height: 9px; border: 1px solid #211a3d; background: #d8c6ff; }
+.flow-surface .react-flow__edge.selected .react-flow__edge-path { filter: drop-shadow(0 0 3px #b493ff); }
+aside .flow-shape { width: 1.25rem; height: 1rem; }
+.flow-bend { width: 16px; height: 16px; display: grid; place-items: center; border: 0; background: transparent; cursor: grab; }
+.flow-bend:active { cursor: grabbing; }
+.flow-bend::before { content: ''; width: 7px; height: 7px; border: 1px solid #f2eaff; border-radius: 1px; background: #8b5cff; }
+.flow-wire-source::before, .flow-wire-target::before { width: 6px; height: 6px; background: #272044; }
+.flow-surface .react-flow__edgelabel-renderer { z-index: 1001; }
+.flow-connect-mode .react-flow__node { cursor: crosshair !important; }
+.flow-connect-mode { touch-action: none; }
+.flow-connection-source .flow-block { filter: drop-shadow(0 0 7px #c3a6ff); }
