@@ -1,3 +1,4 @@
+import { repairField, repairCode, review } from '../repair'
 import { format } from 'sql-formatter'
 import type { Result, ToolSpec } from '../../types'
 import { lines, parseCsv } from '../../utils/format'
@@ -17,13 +18,17 @@ const formatter: ToolSpec = {
   fields: [
     { name: 'sql', label: 'Câu lệnh SQL', type: 'textarea', rows: 12, loadFile: true, placeholder: 'select a,b from t where x=1' },
     { name: 'dialect', label: 'Dialect', type: 'select', half: true, options: [{ value: 'sql', label: 'SQL chuẩn' }, { value: 'mysql', label: 'MySQL' }, { value: 'mariadb', label: 'MariaDB' }, { value: 'postgresql', label: 'PostgreSQL' }, { value: 'transactsql', label: 'SQL Server (T-SQL)' }, { value: 'sqlite', label: 'SQLite' }, { value: 'bigquery', label: 'BigQuery' }] },
+    repairField,
     { name: 'kw', label: 'Từ khóa', type: 'select', half: true, options: [{ value: 'upper', label: 'IN HOA' }, { value: 'lower', label: 'chữ thường' }, { value: 'preserve', label: 'Giữ nguyên' }] },
   ],
+  defaults:{repair:true},
   sample: { sql: "select o.id,c.name,sum(oi.qty*oi.price) as total from orders o inner join customers c on c.id=o.customer_id left join order_items oi on oi.order_id=o.id where o.status='DONE' and o.created_at>='2026-01-01' group by o.id,c.name having sum(oi.qty*oi.price)>1000 order by total desc limit 20;" },
   help: ['Dán câu lệnh SQL vào ô bên trái (hoặc “Mở file…” để nạp file .sql).', 'Chọn dialect đúng với CSDL để xử lý dấu nháy và từ khóa chính xác.', 'Kết quả cập nhật ngay – bấm Copy để dùng.'],
   run: (v) => {
     if (!String(v.sql).trim()) return {}
-    try { return sqlOut(fmt(v.sql, v.dialect, v.kw)) } catch (e) { throw new Error(`SQL không format được: ${(e as Error).message.split('\n')[0]}`) }
+    const {code,changes}=v.repair?repairCode(v.sql,false,v.dialect):{code:v.sql,changes:[]}
+    const warning=changes.length?['Đối chiếu tên bảng, điều kiện và dialect trước khi chạy. Công cụ không thực thi truy vấn.']:[]
+    try { return sqlOut(fmt(code, v.dialect, v.kw),review(v.sql,changes,warning)) } catch (e) { throw new Error(`SQL không format được: ${(e as Error).message.split('\n')[0]}`) }
   },
 }
 

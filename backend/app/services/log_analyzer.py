@@ -54,7 +54,7 @@ def uv_log(ups: list[Upload], sheet: str, machine_col: str, start_col: str, end_
         ec = _find(df, end_col, "end", required=False) if sc else None
         fc = _find(df, file_col, "file", required=False)
         dc = _find(df, duration_col, "duration", required=False) if (duration_col or not (sc and ec)) else None
-        out = pd.DataFrame({"Máy": df[mc].astype(str).str.strip() if mc else up.stem})
+        out = pd.DataFrame({"Máy": df[mc].astype(str).str.strip() if mc else up.stem}, index=df.index)
         out["File in"] = df[fc].astype(str) if fc else ""
         if sc:
             out["Bắt đầu"] = _dt(df[sc])
@@ -79,6 +79,18 @@ def uv_log(ups: list[Upload], sheet: str, machine_col: str, start_col: str, end_
     by_machine["Tổng giờ"] = (by_machine["Tổng phút"] / 60).round(2)
     sheets = {"Theo_may": by_machine, "Theo_may_ngay": by_day}
     tables = [preview(by_machine, "Tổng hợp theo máy", 200), preview(by_day, "Theo máy / ngày", 500)]
+    if "Bắt đầu" in data:
+        runs = data.dropna(subset=["Bắt đầu"]).sort_values(["Máy", "Bắt đầu"]).copy()
+        if "Kết thúc" not in runs:
+            runs["Kết thúc"] = runs["Bắt đầu"] + pd.to_timedelta(runs["Phút"], unit="m")
+        else:
+            runs["Kết thúc"] = runs["Kết thúc"].fillna(runs["Bắt đầu"] + pd.to_timedelta(runs["Phút"], unit="m"))
+        last_end = runs.groupby("Máy")["Kết thúc"].cummax().groupby(runs["Máy"]).shift()
+        runs["Khoảng cách (phút)"] = ((runs["Bắt đầu"] - last_end).dt.total_seconds() / 60).round(2)
+        runs["Giờ bắt đầu"] = runs["Bắt đầu"].dt.hour
+        runs = runs[["Máy", "Bắt đầu", "Kết thúc", "Phút", "Khoảng cách (phút)", "Giờ bắt đầu", "File in"]]
+        tables.append(preview(runs, "Lịch chạy UV", 500))
+        sheets["Lich_chay"] = runs
     if data["File in"].str.strip().ne("").any():
         by_file = data.groupby(["Máy", "File in"]).agg(**agg).round(2).reset_index().sort_values("Tổng phút", ascending=False)
         sheets["Theo_file_in"] = by_file

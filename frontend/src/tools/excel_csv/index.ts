@@ -28,13 +28,13 @@ export const excelCsvSpecs: Record<string, ToolSpec> = {
   }),
   'duplicate-remover': serverSpec('/api/excel/remove-duplicates', [fileF(), sheetF, fmtF,
     { name: 'subset', label: 'Cột làm khóa xét trùng (để trống = mọi cột)', type: 'text', placeholder: 'Ma_SP, Ngay' },
-    { name: 'keep', label: 'Giữ lại', type: 'select', half: true, options: [{ value: 'first', label: 'Dòng đầu tiên' }, { value: 'last', label: 'Dòng cuối cùng' }, { value: 'none', label: 'Không giữ (xóa mọi dòng trùng)' }] },
+    { name: 'keep', label: 'Giữ lại', type: 'select', half: true, options: [{ value: 'first', label: 'Dòng đầu tiên' }, { value: 'last', label: 'Dòng cuối cùng' }, { value:'complete',label:'Dòng có nhiều ô đã điền nhất' }, { value: 'none', label: 'Không giữ (xóa mọi dòng trùng)' }] },
     { name: 'ignore_case', label: 'Bỏ qua khác biệt hoa/thường', type: 'checkbox' }], {
     sample: { subset: 'ID' }, sampleFiles: [{ label: 'File mẫu', href: 'sample_dirty.csv' }],
     help: ['Chọn file và nhập cột làm khóa (để trống để so sánh toàn bộ dòng).', 'Khoảng trắng đầu/cuối được bỏ qua khi so sánh.', 'Kết quả hiển thị cả các dòng đã bị xóa để bạn kiểm tra lại.', ON_SERVER],
   }),
   'data-filter': serverSpec('/api/excel/filter', [fileF(), sheetF, fmtF,
-    { name: 'conditions', label: 'Điều kiện lọc (mỗi dòng một điều kiện)', type: 'textarea', rows: 5, placeholder: 'Trang_thai == OK\nSo_luong >= 10\nSan_pham contains Poster', hint: 'Toán tử: == != > < >= <= contains, not contains, startswith, endswith, in (a|b|c), not in, is null, not null.' },
+    { name: 'conditions', label: 'Điều kiện lọc (mỗi dòng một điều kiện)', type: 'textarea', rows: 5, placeholder: 'Trang_thai == OK\nSo_luong >= 10\nSan_pham contains Poster', hint: 'Toán tử: == != > < >= <= contains, not contains, startswith, endswith, in (a|b|c), not in, is null, not null, top 10, bottom 5, percentile >= 90, between 10|50.' },
     { name: 'logic', label: 'Kết hợp các điều kiện', type: 'select', half: true, options: [{ value: 'and', label: 'AND – thỏa mọi điều kiện' }, { value: 'or', label: 'OR – thỏa một trong các điều kiện' }] }], {
     sample: { conditions: 'Trang_thai == OK\nSo_luong >= 10' }, sampleFiles: [{ label: 'File mẫu', href: 'sample_dirty.csv' }],
     help: ['Chọn file, viết mỗi điều kiện một dòng theo dạng: Tên_cột toán_tử giá_trị.', 'Sai tên cột hay sai cú pháp sẽ báo rõ điều kiện ở dòng nào.', ON_SERVER],

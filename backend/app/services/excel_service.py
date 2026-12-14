@@ -69,16 +69,22 @@ def remove_duplicates(up: Upload, sheet: str, subset: str, keep: str, ignore_cas
     key = df[cols].astype(str).apply(lambda s: s.str.strip())
     if ignore_case:
         key = key.apply(lambda s: s.str.lower())
-    dup = key.duplicated(keep=False if keep == "none" else keep)
+    if keep == "complete":
+        priority = df.replace(r"^\s*$", pd.NA, regex=True).notna().sum(axis=1).sort_values(ascending=False, kind="stable")
+        dup = key.loc[priority.index].duplicated().reindex(df.index)
+    elif keep in ("first", "last", "none"):
+        dup = key.duplicated(keep=False if keep == "none" else keep)
+    else:
+        raise AppError("Cách giữ dòng trùng không hợp lệ.")
     out, removed = df[~dup], df[dup]
     return ok(
         stats=[("Dòng trước", fmt_n(len(df))), ("Dòng sau", fmt_n(len(out))), ("Đã xóa", fmt_n(len(removed))), ("Khóa so sánh", ", ".join(cols))],
-        tables=[preview(out, "Dữ liệu sau khi xóa trùng"), preview(removed, "Các dòng đã bị xóa")],
+        tables=[preview(out, "Dữ liệu sau khi xóa trùng"), preview(removed, "Các dòng đã bị xóa"), preview(df, "Trước khi xóa trùng")],
         download=save_df(out, f"{up.stem}_khong_trung", fmt),
     )
 
 
-_COND = re.compile(r"^\s*(?P<col>.+?)\s+(?P<op>==|!=|>=|<=|>|<|not contains|contains|startswith|endswith|not in|in|is not null|is null|not null)\s*(?P<val>.*?)\s*$", re.I)
+_COND = re.compile(r"^\s*(?P<col>.+?)\s+(?P<op>==|!=|>=|<=|>|<|(?:top|bottom|between)\b|percentile >=|percentile <=|not contains|contains|startswith|endswith|not in|in|is not null|is null|not null)\s*(?P<val>.*?)\s*$", re.I)
 
 
 def _num(x):
@@ -97,6 +103,28 @@ def _mask(df: pd.DataFrame, line_no: int, line: str) -> pd.Series:
         raise AppError(f"Điều kiện dòng {line_no}: cột '{col}' không tồn tại. Các cột hiện có: {', '.join(map(str, df.columns))}")
     s = df[col]
     txt = s.astype(str).str.strip()
+    if op in ("top", "bottom", "between", "percentile >=", "percentile <="):
+        numbers = pd.to_numeric(s, errors="coerce")
+        if numbers.notna().sum() == 0:
+            raise AppError(f"Điều kiện dòng {line_no} cần cột số.")
+        try:
+            if op == "between":
+                lo, hi = map(float, val.split("|"))
+                if not lo <= hi:
+                    raise ValueError
+                return numbers.between(lo, hi)
+            if op in ("top", "bottom"):
+                count = int(val)
+                if count <= 0:
+                    raise ValueError
+                return numbers.rank(method="first", ascending=op == "bottom") <= count
+            p = float(val) / 100
+            if not 0 <= p <= 1:
+                raise ValueError
+            cutoff = numbers.quantile(p)
+            return numbers >= cutoff if op.endswith(">=") else numbers <= cutoff
+        except ValueError as exc:
+            raise AppError(f"Giá trị không hợp lệ ở điều kiện dòng {line_no}.") from exc
     if op == "is null":
         return s.isna() | (txt == "")
     if op in ("not null", "is not null"):
@@ -137,7 +165,7 @@ def filter_data(up: Upload, sheet: str, conditions: str, logic: str, fmt: str) -
     for m in masks[1:]:
         mask = (mask | m) if logic == "or" else (mask & m)
     out = df[mask.fillna(False)]
-    return ok(stats=[("Dòng trước", fmt_n(len(df))), ("Dòng sau", fmt_n(len(out))), ("Điều kiện", f"{len(lines)} ({logic.upper()})")], tables=[preview(out)], download=save_df(out, f"{up.stem}_loc", fmt))
+    return ok(stats=[("Dòng trước", fmt_n(len(df))), ("Dòng sau", fmt_n(len(out))), ("Điều kiện", f"{len(lines)} ({logic.upper()})")], tables=[preview(out, "Sau khi lọc"), preview(df, "Trước khi lọc")], download=save_df(out, f"{up.stem}_loc", fmt))
 
 
 def merge_sheets(up: Upload, sheets: str, add_col: bool, fmt: str) -> dict:

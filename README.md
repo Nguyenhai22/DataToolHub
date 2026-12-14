@@ -26,6 +26,29 @@ npm run dev                                            # http://localhost:5173
 
 Chỉ cần dùng tool Local? Chạy frontend là đủ, không cần backend.
 
+## Sửa lỗi trong SQL, DAX và JSON Formatter
+
+Tùy chọn **Sửa lỗi cú pháp trước khi định dạng** được bật mặc định. Khi có thay đổi, mở **Đối chiếu với bản gốc** để so sánh. Bản gốc trong ô nhập được giữ nguyên. Bỏ chọn nếu chỉ cần căn chỉnh mã.
+
+| Công cụ | Ví dụ đầu vào | Bản đề xuất sau khi bỏ qua khác biệt khoảng trắng |
+|---|---|---|
+| SQL Formatter | `selct id, frm sales whre qty => 2` | `SELECT id FROM sales WHERE qty >= 2` |
+| DAX Formatter | `M = DIVDE([A]; [B]` | `M = DIVIDE ( [A], [B] )` |
+| JSON Formatter | `{name:'Lan',active:True,}` | `{"name":"Lan","active":true}` |
+
+SQL và DAX dùng quy tắc cục bộ. Hãy kiểm tra lại các điều kiện, tên trường và hàm tùy chỉnh trước khi sử dụng. Công cụ không chạy truy vấn hay truy cập mô hình Power BI. Với JSON, chế độ **Chỉ kiểm tra** luôn đọc đầu vào gốc. Các bản sửa JSON được phân tích lại trước khi hiển thị.
+
+## Phân tích trực tiếp kết quả
+
+Sau khi xử lý, mở **Biểu đồ** hoặc **Thống kê** ở đầu mỗi bảng có dữ liệu. Chọn cột, nhập từ khóa hoặc thêm tối đa năm điều kiện AND/OR. Nhấn tiêu đề cột để sắp xếp bảng. Nút **Đặt lại** bỏ lọc và sắp xếp. Nếu chỉ có dữ liệu xem trước, số dòng khả dụng được ghi ngay trên bảng. Lọc, thống kê và xuất bảng chỉ dùng các dòng đó. Nút tải file kết quả gốc vẫn lấy báo cáo do công cụ tạo.
+
+- **Biểu đồ** hỗ trợ đối chiếu hai biểu đồ trên cùng bộ lọc. Chọn nhóm trên biểu đồ có hỗ trợ để lọc bảng. Cấu hình lưu trên trình duyệt gồm kiểu, cột, phép tổng hợp và loại tham chiếu, trừ giá trị mục tiêu tùy chỉnh. Các đường xu hướng dùng chuỗi đầu tiên theo thứ tự trục X, mỗi kỳ cách nhau một bước.
+- **Thống kê** bỏ qua ô trống và giá trị không chuyển được thành số. Các cận IQR dùng hệ số 1,5. Z-score dùng độ lệch chuẩn mẫu. Khi MAD bằng 0, hai cận MAD trùng trung vị. Các giá trị ngoài cận được đánh dấu để xem xét.
+- **Time Study** giữ thứ tự nhập trong bảng lần đo. Lọc một nhóm trước khi vẽ biểu đồ kiểm soát theo lần đo. Bảng thời gian chuẩn và cỡ mẫu tính trên tất cả lần đo của từng nhóm.
+- **Yamazumi** cho phép kéo thả hoặc chọn trạm đích. Mô phỏng độc lập với báo cáo gốc. Gợi ý phân bổ giả định các thao tác độc lập. Kiểm tra thứ tự công nghệ và điều kiện thiết bị trước khi áp dụng.
+- **Downtime** nhận hai cột nguyên nhân và số phút hoặc bốn cột như `2026-04-01 08:00, M01, Kẹt giấy, 25`. Chỉ bật MTTR và MTBF nếu mỗi dòng là một sự cố và số phút là thời gian sửa chữa. MTBF cần tổng thời gian vận hành tương ứng. Với UV Log, khoảng cách âm cho biết lệnh bắt đầu khi lệnh trước chưa kết thúc.
+- **So sánh file** dùng sai số tuyệt đối và tương đối cho cột số. **Lọc dữ liệu** hỗ trợ thêm các điều kiện như `Qty top 10`, `Qty bottom 5`, `Qty percentile >= 90` và `Qty between 10|50`. Mỗi điều kiện được tính trên đầu vào gốc. Khi đồng hạng, top/bottom ưu tiên dòng xuất hiện trước.
+
 ## Vẽ biểu đồ
 
 Mở **Vẽ biểu đồ** từ trang chủ. Nạp CSV, TSV, Excel (.xlsx) hoặc JSON dạng mảng đối tượng, rồi đặt các cột cho loại biểu đồ đã chọn. Trang có dữ liệu mẫu, phóng to và tải ảnh PNG. Các biểu đồ địa lý dùng file ranh giới GeoJSON tải lên, với tên vùng trong `properties.name`. Dữ liệu được đọc và xử lý trong trình duyệt.

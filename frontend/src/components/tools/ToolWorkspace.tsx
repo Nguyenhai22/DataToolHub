@@ -10,6 +10,7 @@ const stamp = () => new Date().toLocaleTimeString('vi-VN')
 export default function ToolWorkspace({ spec, meta }: { spec: ToolSpec; meta: ToolMeta }) {
   const [values, setValues] = useState<Values>(() => initialValues(spec))
   const [loadingSample, setLoadingSample] = useState(false)
+  const [resultId, setResultId] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -35,6 +36,7 @@ export default function ToolWorkspace({ spec, meta }: { spec: ToolSpec; meta: To
     try {
       const r = await spec.run(values)
       if (id !== run.current) return
+      setResultId(id)
       setResult(r)
       if (manual) addLog(`Hoàn tất sau ${((performance.now() - t0) / 1000).toFixed(2)}s${r.download ? ' – file kết quả sẵn sàng.' : '.'}`)
     } catch (e) {
@@ -96,7 +98,7 @@ export default function ToolWorkspace({ spec, meta }: { spec: ToolSpec; meta: To
         </section>
         <section className="panel p-5" aria-label="Kết quả">
           <h2 className="mb-4 font-display text-lg font-bold">Kết quả</h2>
-          <ResultBox result={result} error={error} busy={busy} />
+          <ResultBox key={resultId} result={result} error={error} busy={busy} />
         </section>
       </div>
 

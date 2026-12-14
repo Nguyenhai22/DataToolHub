@@ -52,31 +52,46 @@ function output(id:string,columns:string[],rows:Cells[],result:Result={}):Result
   // Guard text cells interpreted as formulas by spreadsheet applications.
   const safe=rows.map(row=>row.map(value=>typeof value==='string'&&/^[\s]*[=+\-@]/.test(value)?"'"+value:value))
   const warnings=result.productionChart&&rows.length>40?[...(result.warnings??[]),'Biểu đồ hiển thị 40 nhóm đầu. File CSV chứa toàn bộ kết quả.']:result.warnings
-  return {...result,warnings,tables:[{title:'Báo cáo chi tiết',columns,rows:rows.slice(0,250),total:rows.length}],
+  return {...result,warnings,tables:[{title:'Báo cáo chi tiết',columns,rows:rows.slice(0,250),total:rows.length},...result.tables??[]],
     download:{filename:`${id}.csv`,blob:new Blob([toCsv(columns,safe)],{type:'text/csv;charset=utf-8'})}}
 }
 const view=(labels:string[],series:{name:string; values:(number|null)[]}[],unit:string,stack=false,target?:number):Result['productionChart']=>
   ({labels:labels.slice(0,40),series:series.map(s=>({...s,values:s.values.slice(0,40)})),unit,stack,target})
 
 const study:ToolSpec={
-  fields:[...inputs,field('group','Cột công đoạn hoặc nhóm'),field('seconds','Cột thời gian (giây)')],
-  defaults:{group:'station',seconds:'seconds'},
+  fields:[...inputs,field('group','Cột công đoạn hoặc nhóm'),field('seconds','Cột thời gian (giây)'),
+    {name:'rating',label:'Đánh giá tốc độ (%)',type:'number',half:true,min:0},
+    {name:'allowance',label:'Phụ cấp trên thời gian bình thường (%)',type:'number',half:true,min:0},
+    {name:'basis',label:'Cơ sở thời gian chuẩn',type:'select',options:[{value:'avg',label:'Trung bình'},{value:'median',label:'Trung vị'},{value:'p90',label:'P90'},{value:'trim',label:'Loại 10% mỗi đầu'}]}],
+  defaults:{group:'station',seconds:'seconds',rating:100,allowance:0,basis:'avg'},
   sample:{data:'station,seconds\nCắt,31\nCắt,28\nCắt,35\nCắt,32\nDán,49\nDán,44\nDán,45\nĐóng gói,33\nĐóng gói,39'},
-  help:['Nạp mỗi lần bấm giờ thành một dòng. Chọn cột công đoạn, máy hoặc ca để nhóm.','P90 dùng nội suy tuyến tính. Độ lệch chuẩn mẫu cần ít nhất hai lần đo.'],
+  help:['Nạp mỗi lần bấm giờ thành một dòng. Chọn cột công đoạn, máy hoặc ca để nhóm.','Thời gian chuẩn = thời gian đại diện × hệ số tốc độ × (1 + phụ cấp). Cỡ mẫu ước tính theo xấp xỉ chuẩn, giả định các lần đo độc lập.','P90 dùng nội suy tuyến tính. Độ lệch chuẩn mẫu cần ít nhất hai lần đo.'],
   async run(v) {
+    const rating=number(v.rating??100,'Đánh giá tốc độ',0)/100,allowance=number(v.allowance??0,'Phụ cấp',0)/100
     const groups=new Map<string,number[]>()
+    const measurements:Cells[]=[]
     for(const {line,values:[group,raw]} of await readTable(v,['group','seconds'])) {
       const seconds=number(raw,`Dòng ${line} · thời gian`,0)
       const bucket=groups.get(group||'(Trống)')??[]
+      if(measurements.length<2000)measurements.push([group||'(Trống)',bucket.length+1,seconds])
       bucket.push(seconds);groups.set(group||'(Trống)',bucket)
     }
     const items=[...groups].map(([group,values])=>{
-      const sorted=values.sort((a,b)=>a-b), count=sorted.length, avg=sum(sorted)/count
+      const sorted=[...values].sort((a,b)=>a-b), count=sorted.length, avg=sum(sorted)/count
       const stdev=count>1?Math.sqrt(sum(sorted.map(x=>(x-avg)**2))/(count-1)):null
       return {group,count,min:sorted[0],max:sorted[count-1],avg,median:quantile(sorted,.5),p90:quantile(sorted,.9),stdev}
     })
     return output('time-study',['Nhóm','Count','Min (s)','Max (s)','Avg (s)','Median (s)','P90 (s)','StdDev mẫu (s)'],
       items.map(o=>[o.group,o.count,o.min,o.max,o.avg,o.median,o.p90,o.stdev]),{
+        tables:[{title:'Lần đo theo nhóm',columns:['Nhóm','Lần đo','Giây'],rows:measurements,total:sum(items.map(o=>o.count))},
+          {title:'Độ biến động và cỡ mẫu',columns:['Nhóm','CV (%)','P95','P99','IQR','Ngoại lệ IQR','Cỡ mẫu ước tính (95%, sai số ±5% TB)','Bình thường (s)','Chuẩn (s)'],rows:items.map(o=>{
+            const a=[...groups.get(o.group)!].sort((a,b)=>a-b)
+            const q=(p:number)=>quantile(a,p),lo=q(.25),hi=q(.75),d=hi-lo
+            const cv=o.avg&&o.stdev!=null?o.stdev/o.avg:null
+            const trim=Math.floor(a.length*.1)
+            const typical=v.basis==='trim'?sum(a.slice(trim,a.length-trim))/(a.length-2*trim):v.basis==='median'?o.median:v.basis==='p90'?o.p90:o.avg
+            return [o.group,cv===null?null:100*cv,q(.95),q(.99),d,a.filter(x=>x<lo-1.5*d||x>hi+1.5*d).length,cv===null?null:Math.max(2,Math.ceil((1.96*cv/.05)**2)),typical*rating,typical*rating*(1+allowance)]
+          })}],
         stats:[['Lần đo',nf(sum(items.map(o=>o.count)))],['Nhóm',nf(items.length)]],
         productionChart:view(items.map(o=>o.group),[{name:'Trung bình',values:items.map(o=>o.avg)},{name:'P90',values:items.map(o=>o.p90)}],'Giây'),
       })
@@ -91,10 +106,12 @@ const yamazumi:ToolSpec={
   help:['Mỗi dòng là một thao tác cho một sản phẩm. Thời gian cùng trạm và cùng loại được cộng lại.','Dùng đường takt để tìm trạm vượt nhịp. Hiệu suất cân bằng = tổng thời gian / (số trạm × chu kỳ trạm lâu nhất).'],
   async run(v) {
     const takt=number(v.takt,'Takt time',.01), stations=new Map<string,Map<string,number>>()
+    const tasks:{name:string;seconds:number;source:string}[]=[]
     const types=new Set<string>()
     for(const {line,values:[station,kind,raw]} of await readTable(v,['station','kind','seconds'])) {
       if(!station||!kind) throw new Error(`Dòng ${line}: cần tên trạm và loại thao tác.`)
       const value=number(raw,`Dòng ${line} · thời gian`,0)
+      if(tasks.length<=500)tasks.push({name:kind,seconds:value,source:station})
       const parts=stations.get(station)??new Map<string,number>()
       parts.set(kind,(parts.get(kind)??0)+value);stations.set(station,parts);types.add(kind)
     }
@@ -105,7 +122,9 @@ const yamazumi:ToolSpec={
     return output('yamazumi',['Trạm',...categories,'Tổng giây','Lệch takt (s)','Trạng thái'],items.map(item=>[
       item.station,...categories.map(type=>item.parts.get(type)??0),item.total,item.total-takt,item.total>takt?'Vượt takt':'Đạt',
     ]),{
-      stats:[['Trạm chậm nhất',max.station],['Chu kỳ nút thắt',nf(max.total)+' s'],['Trạm vượt takt',nf(items.filter(item=>item.total>takt).length)],['Hiệu suất cân bằng',efficiency===null?'—':nf(efficiency)+'%']],
+      ...(tasks.length<=500&&labels.length<=100?{balance:{names:labels,takt,tasks:tasks.map(t=>({...t,station:labels.indexOf(t.source)}))}}:{warnings:['Mô phỏng kéo thả hỗ trợ tối đa 500 thao tác và 100 trạm.']}),
+      tables:[{title:'Tải và thời gian chờ',columns:['Trạm','Tải theo takt (%)','Chờ theo chu kỳ (s)','Cần giảm (s)'],rows:items.map(i=>[i.station,100*i.total/takt,max.total-i.total,Math.max(0,i.total-takt)])}],
+      stats:[['Mất cân bằng',efficiency===null?'—':nf(100-efficiency)+'%'],['Smoothness Index',nf(Math.sqrt(sum(items.map(i=>(max.total-i.total)**2))))+' s'],['Trạm chậm nhất',max.station],['Chu kỳ nút thắt',nf(max.total)+' s'],['Trạm vượt takt',nf(items.filter(item=>item.total>takt).length)],['Hiệu suất cân bằng',efficiency===null?'—':nf(efficiency)+'%']],
       productionChart:view(labels,categories.map(name=>({name,values:items.map(item=>item.parts.get(name)??0)})),'Giây',true,takt),
     })
   },
@@ -132,6 +151,10 @@ const shiftCapacity:ToolSpec={
     const gross=Math.floor(net*60/cycle)*active, good=Math.floor(gross*quality/100)
     return output('shift-capacity',['Phút chạy','Máy khả dụng','Máy đủ người','Máy chạy','Sản lượng thô','Sản lượng đạt ước tính'],
       [[net,machines,staffed,active,gross,good]],{
+        tables:[{title:'Mô phỏng tăng ca với nhân lực hiện tại',columns:['Tăng ca (phút)','Sản lượng đạt','Tăng thêm'],rows:[0,30,60,90,120].map(m=>{
+          const n=Math.floor(Math.floor((net+m)*60/cycle)*active*quality/100)
+          return [m,n,n-good]
+        })}],
         stats:[['Máy chạy',nf(active)],['Thời gian khả dụng',nf(net)+' phút'],['Sản lượng thô',nf(gross)],['Sản lượng đạt ước tính',nf(good)]],
         warnings:staffed<machines?['Nhân lực giới hạn số máy có thể chạy.']:[],
         productionChart:view(['Ca làm việc'],[{name:'Sản lượng thô',values:[gross]},{name:'Sản lượng đạt',values:[good]}],'Sản phẩm'),
@@ -155,6 +178,10 @@ const capacityDemand:ToolSpec={
     return output('capacity-demand',['Kỳ','Công suất','Nhu cầu','Dư (+) / Thiếu (−)','Tải yêu cầu (%)'],items.map(item=>[
       item.period,item.capacity,item.demand,item.gap,item.capacity?100*item.demand/item.capacity:null,
     ]),{
+      tables:[{title:'Độ nhạy công suất',columns:['Điều chỉnh (%)','Kỳ thiếu','Sản lượng thiếu','Sản lượng dư'],rows:[-20,-10,0,10,20,30].map(change=>{
+        const gaps=items.map(item=>item.capacity*(1+change/100)-item.demand)
+        return [change,gaps.filter(g=>g<0).length,sum(gaps.map(g=>Math.max(0,-g))),sum(gaps.map(g=>Math.max(0,g)))]
+      })}],
       stats:[['Kỳ thiếu công suất',nf(items.filter(item=>item.gap<0).length)],['Tổng thiếu theo từng kỳ',nf(sum(items.map(item=>Math.max(0,-item.gap))))],['Chênh lệch ròng',nf(sum(items.map(item=>item.gap)))]],
       productionChart:view(items.map(item=>item.period),[{name:'Công suất',values:items.map(item=>item.capacity)},{name:'Nhu cầu',values:items.map(item=>item.demand)}],'Sản phẩm'),
     })
@@ -177,6 +204,10 @@ const kpi:ToolSpec={
     return output('kpi-breakdown',['Nhóm','Kỳ gốc','Kỳ mới','Thay đổi','Thay đổi (%)','Đóng góp vào thay đổi ròng (%)'],items.map(s=>[
       s.group,s.before,s.after,s.delta,s.before?100*s.delta/Math.abs(s.before):null,delta?100*s.delta/delta:null,
     ]),{
+      tables:[{title:'Ảnh hưởng theo chiều thay đổi',columns:['Hướng','Số nhóm','Tổng tác động'],rows:[1,-1,0].map(sign=>{
+        const bucket=items.filter(s=>Math.sign(s.delta)===sign)
+        return [sign===0?'Không đổi':sign>0?'Tăng':'Giảm',bucket.length,sum(bucket.map(s=>s.delta))]
+      })}],
       stats:[['Kỳ gốc',nf(before)],['Kỳ mới',nf(after)],['Thay đổi ròng',nf(delta)],['Thay đổi (%)',before?nf(100*delta/Math.abs(before))+'%':'—']],
       productionChart:view(items.map(s=>s.group),[{name:'Đóng góp',values:items.map(s=>s.delta)}],'Chênh lệch'),
     })

@@ -27,7 +27,7 @@ const rows: Row[] = [
   ['sheet-merger', 'excel_csv', 'Sheet Merger', 'Ghép nhiều sheet trong một workbook.', 'Layers', 'server', 'sheet workbook'],
   ['bulk-file-renamer', 'excel_csv', 'Bulk File Renamer', 'Đổi tên hàng loạt file theo quy tắc.', 'PenLine', 'server', 'rename đổi tên'],
 
-  ['sql-formatter', 'sql_db', 'SQL Formatter', 'Định dạng câu lệnh SQL nhiều dialect.', 'AlignLeft', 'local', 'format đẹp'],
+  ['sql-formatter', 'sql_db', 'SQL Formatter', 'Sửa lỗi thường gặp và định dạng SQL theo dialect.', 'AlignLeft', 'local', 'format đẹp'],
   ['sql-generator', 'sql_db', 'SQL Generator', 'Tạo SELECT, INSERT, UPDATE, DELETE bằng form.', 'Database', 'local', 'select insert update delete'],
   ['sql-join-builder', 'sql_db', 'SQL JOIN Builder', 'Tạo câu lệnh JOIN giữa nhiều bảng.', 'GitMerge', 'local', 'join'],
   ['create-table-generator', 'sql_db', 'CREATE TABLE Generator', 'Sinh CREATE TABLE từ dữ liệu CSV.', 'TableProperties', 'local', 'ddl schema'],
@@ -36,7 +36,7 @@ const rows: Row[] = [
   ['sql-query-analyzer', 'sql_db', 'SQL Query Analyzer', 'Kiểm tra cú pháp cơ bản và cảnh báo truy vấn.', 'ShieldCheck', 'local', 'lint kiểm tra'],
   ['sql-in-generator', 'sql_db', 'SQL IN Generator', "Chuyển danh sách thành IN ('a','b').", 'ListChecks', 'local', 'in list'],
 
-  ['dax-formatter', 'powerbi_dax', 'DAX Formatter', 'Căn chỉnh và định dạng công thức DAX.', 'AlignLeft', 'local', 'measure format'],
+  ['dax-formatter', 'powerbi_dax', 'DAX Formatter', 'Sửa tên hàm, toán tử, dấu ngoặc và định dạng DAX.', 'AlignLeft', 'local', 'measure format'],
   ['dax-generator', 'powerbi_dax', 'DAX Generator', 'Tạo công thức DAX theo mẫu và tham số.', 'Sigma', 'local', 'measure ytd yoy'],
   ['dax-syntax-checker', 'powerbi_dax', 'DAX Syntax Checker', 'Kiểm tra ngoặc, dấu phẩy và cú pháp cơ bản.', 'SpellCheck', 'local', 'kiểm tra'],
   ['power-query-formatter', 'powerbi_dax', 'Power Query Formatter', 'Định dạng mã M (let … in).', 'AlignLeft', 'local', 'm code'],
@@ -44,7 +44,7 @@ const rows: Row[] = [
   ['calendar-table-generator', 'powerbi_dax', 'Calendar Table Generator', 'Tạo bảng ngày tháng chuẩn (DAX, M, SQL, CSV).', 'CalendarRange', 'local', 'dim date'],
   ['dax-doc-generator', 'powerbi_dax', 'DAX Doc Generator', 'Tạo tài liệu mô tả Measure (Markdown).', 'BookText', 'local', 'tài liệu document'],
 
-  ['json-formatter', 'developer_text', 'JSON Formatter', 'Format, minify và kiểm tra JSON.', 'Braces', 'local', 'validate'],
+  ['json-formatter', 'developer_text', 'JSON Formatter', 'Sửa cú pháp, định dạng, nén và kiểm tra JSON.', 'Braces', 'local', 'validate'],
   ['json-to-csv', 'developer_text', 'JSON to CSV', 'Chuyển JSON Array sang bảng CSV.', 'FileJson', 'local', 'flatten'],
   ['yaml-json-converter', 'developer_text', 'YAML / JSON Converter', 'Chuyển đổi qua lại giữa YAML và JSON.', 'ArrowLeftRight', 'local', 'yml'],
   ['regex-tester', 'developer_text', 'Regex Tester', 'Kiểm tra biểu thức chính quy, thay thế.', 'Regex', 'local', 'biểu thức'],

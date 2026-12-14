@@ -16,7 +16,9 @@ if errorlevel 1 (
   echo [1/2] Cai thu vien backend...
   backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt || (echo [LOI] Cai backend that bai. & pause & exit /b 1)
 )
-if not exist "frontend\node_modules\.bin\vite.cmd" (
+set "NEED_FRONTEND="
+for %%F in (".bin\vite.cmd" "jsonrepair\package.json" "lossless-json\package.json") do if not exist "frontend\node_modules\%%~F" set "NEED_FRONTEND=1"
+if defined NEED_FRONTEND (
   echo [2/2] Cai thu vien frontend...
   pushd frontend
   call npm install || (echo [LOI] npm install that bai. & pause & exit /b 1)

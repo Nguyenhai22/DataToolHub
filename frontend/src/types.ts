@@ -40,6 +40,9 @@ export type Result = {
   warnings?: string[]
   download?: Download | null
   chart?: Pareto | null
+  balance?: {names:string[];takt:number;tasks:{name:string;seconds:number;station:number}[]}
+  correction?: {original:string;changes:string[]}
+  oee?: number[]
   productionChart?: ProductionChartData
 }
 

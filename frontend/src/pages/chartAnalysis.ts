@@ -19,7 +19,7 @@ export function filterSuggestions(rows:Row[],column:number,query:string) {
   }
   return [...matches.values()].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}))
 }
-export const references=[['off','Tắt'],['mean','Trung bình'],['median','Trung vị'],['p90','P90'],['target','Mục tiêu']] as const
+export const references=[['off','Tắt'],['mean','Trung bình'],['median','Trung vị'],['p90','P90'],['p95','P95'],['p99','P99'],['min','Nhỏ nhất'],['max','Lớn nhất'],['upper','TB + 3σ mẫu'],['lower','TB − 3σ mẫu'],['target','Mục tiêu']] as const
 export type Reference=typeof references[number][0]
 
 const normalize=(text:string)=>text.trim().toLocaleLowerCase('vi')
@@ -63,9 +63,14 @@ export function referenceLine(option:EChartsOption,mode:Reference,target:string,
   if(!values.length) return null
   let value=numeric(target)
   if(mode==='mean') value=values.reduce((sum,n)=>sum+n/values.length,0)
-  if(mode==='median'||mode==='p90') {
+  if(mode==='upper'||mode==='lower') {
+    if(values.length<2)return null
+    const mean=values.reduce((s,x)=>s+x/values.length,0)
+    value=mean+(mode==='upper'?3:-3)*Math.sqrt(values.reduce((s,x)=>s+(x-mean)**2,0)/(values.length-1))
+  }
+  if(mode==='median'||mode==='p90'||mode==='p95'||mode==='p99'||mode==='min'||mode==='max') {
     values.sort((a,b)=>a-b)
-    const rank=(values.length-1)*(mode==='median'?.5:.9), floor=Math.floor(rank)
+    const rank=(values.length-1)*({median:.5,p90:.9,p95:.95,p99:.99,min:0,max:1}[mode]), floor=Math.floor(rank)
     value=values[floor]+(values[Math.ceil(rank)]-values[floor])*(rank-floor)
   }
   if(!Number.isFinite(value)) return null

@@ -1,8 +1,8 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Maximize2, Minimize2, Sigma, Upload } from 'lucide-react'
 import * as echarts from 'echarts/core'
 import {
-  BarChart, BoxplotChart, CandlestickChart, CustomChart, FunnelChart, HeatmapChart,
+  BarChart, BoxplotChart, CandlestickChart, CustomChart, FunnelChart, GaugeChart, RadarChart, HeatmapChart,
   LineChart, MapChart, PieChart, SankeyChart, ScatterChart, SunburstChart, TreemapChart,
 } from 'echarts/charts'
 import {
@@ -19,10 +19,11 @@ import { calculateColumn } from './chartFormula'
 import ChartFormulaPanel from './ChartFormulaPanel'
 import ChartAnalysisPanel, { ChartRowFilters } from './ChartAnalysisPanel'
 import ChartSeriesControls from './ChartSeriesControls'
+import {applyTrend,trends} from './trend'
 import { filterRows, MAX_CHART_FILTERS, referenceLine, type Reference, type RowFilter } from './chartAnalysis'
 
 echarts.use([
-  BarChart, BoxplotChart, CandlestickChart, CustomChart, FunnelChart, HeatmapChart,
+  BarChart, BoxplotChart, CandlestickChart, CustomChart, FunnelChart, GaugeChart, RadarChart, HeatmapChart,
   LineChart, MapChart, PieChart, SankeyChart, ScatterChart, SunburstChart, TreemapChart,
   CalendarComponent, DataZoomComponent, GeoComponent, GridComponent, LegendComponent,
   MarkLineComponent, TitleComponent, TooltipComponent, VisualMapComponent, CanvasRenderer,
@@ -139,6 +140,7 @@ export default function ChartStudio() {
   const [filterDrafts,setFilterDrafts]=useState<Record<number,RowFilter[]>>({})
   const [filterError,setFilterError]=useState('')
   const [filterPanelOpen,setFilterPanelOpen]=useState(false)
+  const [trend,setTrend]=useState('off')
   const [reference,setReference]=useState<Reference>('off')
   const [referenceTarget,setReferenceTarget]=useState('')
   const [referenceColor,setReferenceColor]=useState('#ffbb62')
@@ -272,6 +274,7 @@ export default function ChartStudio() {
         for(const axis of Array.isArray(axes)?axes:axes?[axes]:[]) axis.splitLine={...axis.splitLine,show:false}
       }
       const nextSwatches=styleSeries(option,seriesColors[id]??{},palette,showValues,seriesAppearance[id])
+      if(['column','line','step','area','multi','run','control','combo'].includes(id))applyTrend(option,trend)
       instance.setOption(option)
       setSwatches(nextSwatches)
       setPlotted(chartTable(id,option,rows,columns))
@@ -285,7 +288,7 @@ export default function ChartStudio() {
       setReferenceInfo(null)
       setBoxPanelCount(0)
     }
-  },[rows,columns,fields,id,aggregation,title,mapName,demo,headers,multi,point,activeLegend,extraX,extraY,showValues,palette,seriesColors,seriesAppearance,appliedAxes,activeFilters,reference,referenceTarget,referenceColor,showLegend,showGrid])
+  },[rows,columns,fields,id,aggregation,title,mapName,demo,headers,multi,point,activeLegend,extraX,extraY,showValues,palette,seriesColors,seriesAppearance,appliedAxes,activeFilters,reference,referenceTarget,referenceColor,showLegend,showGrid,trend])
 
   function selectChart(next:string) {
     setId(next)
@@ -505,6 +508,10 @@ export default function ChartStudio() {
             <span className="mt-1 block text-xs text-mute">{mapFile||(demo?'Đang dùng ranh giới minh họa':'Dùng Polygon/MultiPolygon với tên vùng trong properties.name.')}</span>
           </label>}
           </div>}
+          {settingsTab==='analysis'&&['column','line','step','area','multi','run','control','combo'].includes(id)&&<label className="block text-xs">Xu hướng chuỗi đầu theo thứ tự trục X
+            <select value={trend} className="input mt-1" onChange={e=>setTrend(e.target.value)}>{Object.entries(trends).map(([k,name])=><option key={k} value={k}>{name}</option>)}</select>
+            {trend.startsWith('ma')&&<span className="text-mute">Cần đủ số kỳ liên tục trong cửa sổ.</span>}
+          </label>}
           {settingsTab==='analysis'&&<ChartAnalysisPanel filters={filterPanelOpen?undefined:filterControls}
             reference={reference} setReference={setReference} target={referenceTarget} setTarget={setReferenceTarget} color={referenceColor} setColor={setReferenceColor} line={referenceInfo} />}
           {settingsTab==='style'&&<div className="space-y-4">

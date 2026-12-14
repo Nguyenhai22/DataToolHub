@@ -1,16 +1,27 @@
+import {repairField,repairCode,review} from '../repair'
 import type { Field, ToolSpec } from '../../types'
 import { pad, ymd } from '../../utils/format'
-import { checkDax, docDax, formatDax } from './dax'
+import { checkDax, docDax, formatDax, tokenize } from './dax'
 
 const daxOut = (text: string) => ({ text, textLang: 'dax' })
 
 const daxFormatter: ToolSpec = {
   live: true,
-  fields: [{ name: 'code', label: 'Công thức DAX', type: 'textarea', rows: 12, loadFile: true }, { name: 'width', label: 'Độ rộng dòng tối đa', type: 'number', half: true, min: 30, max: 160 }, { name: 'upper', label: 'Tên hàm viết HOA', type: 'checkbox', half: true }],
-  defaults: { width: 60 },
+  fields: [{ name: 'code', label: 'Công thức DAX', type: 'textarea', rows: 12, loadFile: true }, repairField, { name: 'width', label: 'Độ rộng dòng tối đa', type: 'number', half: true, min: 30, max: 160 }, { name: 'upper', label: 'Tên hàm viết HOA', type: 'checkbox', half: true }],
+  defaults: { width: 60,repair:true },
   sample: { code: 'Doanh thu YoY % = VAR _Hien_tai = SUMX(Sales, Sales[Qty]*Sales[Price]) VAR _Nam_truoc = CALCULATE(SUMX(Sales, Sales[Qty]*Sales[Price]), SAMEPERIODLASTYEAR(DimDate[Date])) RETURN DIVIDE(_Hien_tai - _Nam_truoc, _Nam_truoc, 0)' },
-  help: ['Dán measure hoặc cột tính toán DAX (nhiều measure cách nhau một dòng trống).', 'Công thức được ngắt dòng theo cấu trúc hàm khi vượt độ rộng; VAR/RETURN tách dòng riêng.', 'Lỗi ngoặc/chuỗi chưa đóng sẽ báo trước khi format.'],
-  run: (v) => (String(v.code).trim() ? daxOut(formatDax(v.code, Number(v.width) || 60, !!v.upper)) : {}),
+  help: ['Dán measure hoặc cột tính toán DAX (nhiều measure cách nhau một dòng trống).', 'Công thức được ngắt dòng theo cấu trúc hàm khi vượt độ rộng; VAR/RETURN tách dòng riêng.', 'Bật sửa lỗi để khôi phục dấu ngoặc, toán tử, tên hàm và dấu phân cách. Kiểm tra lại tên trường trong mô hình Power BI.'],
+  run: (v) => {
+    if(!String(v.code??'').trim())return {}
+    const {code,changes}=v.repair?repairCode(v.code,true):{code:String(v.code),changes:[]}
+    const issues=checkDax(code)
+    const error=issues.find(r=>r[0]==='Lỗi')
+    if(error)throw Error('Dòng '+error[1]+', cột '+error[2]+' · '+error[3])
+    const warnings=issues.filter(r=>r[0]==='Cảnh báo'&&!r[3].includes('==')).map(r=>'Dòng '+r[1]+' · '+r[3])
+    const keep=tokenize(code).toks.some(t=>t.k==='cm'||t.v.includes('\n\n'))
+    if(keep)warnings.push('Giữ bố cục để bảo toàn chú thích và chuỗi nhiều dòng.')
+    return {...daxOut(keep?code:formatDax(code, Number(v.width)||60,!!v.upper)),...review(v.code,changes,[...new Set(warnings)].slice(0,10))}
+  },
 }
 
 const T = [

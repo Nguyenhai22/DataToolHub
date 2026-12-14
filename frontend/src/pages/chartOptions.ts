@@ -1,8 +1,8 @@
-﻿import type { EChartsOption } from 'echarts'
+import type { EChartsOption } from 'echarts'
 
 export type Row = string[]
 export const catalog = [
-  ['So sánh', 'column:Cột đứng', 'bar:Thanh ngang', 'grouped:Cột nhóm', 'stack:Cột chồng', 'percent:Cột chồng 100%', 'lollipop:Lollipop', 'dumbbell:Dumbbell', 'pareto:Pareto', 'bullet:Bullet'],
+  ['So sánh', 'column:Cột đứng', 'bar:Thanh ngang', 'grouped:Cột nhóm', 'stack:Cột chồng', 'percent:Cột chồng 100%', 'lollipop:Lollipop', 'dumbbell:Dumbbell', 'pareto:Pareto', 'bullet:Bullet', 'gauge:Đồng hồ (%)', 'radar:Radar (%)'],
   ['Xu hướng', 'line:Đường', 'multi:Nhiều đường', 'step:Đường bậc thang', 'area:Vùng', 'stackArea:Vùng chồng', 'combo:Đường và cột', 'spark:Sparkline', 'run:Run chart', 'control:Control chart', 'latency:Phân vị độ trễ'],
   ['Cơ cấu', 'pie:Tròn', 'donut:Donut', 'treemap:Treemap', 'sunburst:Sunburst', 'waffle:Waffle'],
   ['Phân phối', 'hist:Histogram', 'box:Box plot', 'violin:Violin plot', 'density:Density plot', 'ecdf:ECDF', 'strip:Strip plot'],
@@ -244,6 +244,25 @@ export function makeChart(id: string, rows: Row[], cols: Record<string, number>,
     return pointLine(p,q,colors[0],mode==='interval'?4:11)
   },{encode:mode==='error'?{x:0,y:[1,2]}:{x:[1,2],y:0}})
 
+  if(id==='radar'||id==='gauge'){
+    need(named.length)
+    if(named.some(d=>d.value<0||d.value>100))issue('Hãy chọn tỷ lệ từ 0 đến 100 và kiểm tra phép tổng hợp.')
+    if(id==='radar'){
+      if(named.length<3||named.length>16)issue('Radar cần từ 3 đến 16 nhóm.')
+      return layer([{type:'radar',data:[{value:named.map(d=>d.value),name:'Tỷ lệ (%)'}],areaStyle:{opacity:.22}}],{
+        radar:{indicator:named.map(d=>({name:d.name,max:100})),radius:'52%',center:['50%','54%'],axisName:{color:ink},splitArea:{show:false}},
+      })
+    }
+    if(named.length>4)issue('Đồng hồ hỗ trợ tối đa 4 nhóm. Hãy lọc bớt nhóm.')
+    return layer(named.map(({name,value},i)=>({
+      type:'gauge',center:[named.length===1?'50%':i%2?'75%':'25%',named.length<3?'56%':i<2?'32%':'76%'],
+      radius:named.length===1?'72%':named.length===2?'42%':'32%',
+      progress:{show:true,width:9},axisLine:{lineStyle:{width:9,color:[[1,'#393858']]}},
+      axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},pointer:{show:false},
+      title:{color:ink,fontSize:12,offsetCenter:[0,'75%']},detail:{color:colors[i],fontSize:18,offsetCenter:[0,'10%'],formatter:'{value}%'},
+      data:[{value:+value.toFixed(2),name}]
+    })))
+  }
   if (id==='pie' || id==='donut' || id==='treemap' || id==='funnel') {
     const data=positive()
     if (id==='treemap') return layer([{type:'treemap',top:88,bottom:45,roam:true,data,breadcrumb:{show:true}}])

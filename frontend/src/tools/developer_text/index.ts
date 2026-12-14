@@ -1,3 +1,6 @@
+import {jsonrepair} from 'jsonrepair'
+import {parse as readJson,stringify as writeJson,isLosslessNumber} from 'lossless-json'
+import {repairField,review} from '../repair'
 import yaml from 'js-yaml'
 import { postJson } from '../../services/toolServices'
 import type { ToolSpec } from '../../types'
@@ -12,7 +15,7 @@ function parseJson(text: string): any {
     throw new Error(`JSON không hợp lệ: ${msg}`)
   }
 }
-const sortKeys = (x: any): any => (Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sortKeys(x[k])])) : x)
+const sortKeys = (x: any): any => (Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object' && !isLosslessNumber(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sortKeys(x[k])])) : x)
 const flatten = (o: any, p = '', out: Record<string, any> = {}) => {
   if (o && typeof o === 'object' && !Array.isArray(o)) { for (const [k, v] of Object.entries(o)) flatten(v, p ? `${p}.${k}` : k, out) }
   else out[p || 'value'] = Array.isArray(o) ? JSON.stringify(o) : o
@@ -24,18 +27,31 @@ const jsonFmt: ToolSpec = {
   fields: [{ name: 'text', label: 'JSON', type: 'textarea', rows: 14, loadFile: true },
     { name: 'mode', label: 'Chế độ', type: 'select', half: true, options: [{ value: 'format', label: 'Format (làm đẹp)' }, { value: 'minify', label: 'Minify (nén)' }, { value: 'validate', label: 'Chỉ kiểm tra' }] },
     { name: 'indent', label: 'Thụt lề', type: 'select', half: true, options: [{ value: '2', label: '2 khoảng trắng' }, { value: '4', label: '4 khoảng trắng' }, { value: 'tab', label: 'Tab' }] },
+    {...repairField,showIf:v=>v.mode!=='validate'},
     { name: 'sort', label: 'Sắp xếp khóa A→Z', type: 'checkbox' }],
-  defaults: { mode: 'format', indent: '2' },
+  defaults: { mode: 'format', indent: '2',repair:true },
   sample: { text: '{"may":"M01","trang_thai":{"dang_in":true,"file":"poster_a3.pdf"},"thoi_gian":[12.5,30,45],"ghi_chu":null}' },
   help: ['Dán JSON vào ô bên trái.', 'Lỗi cú pháp được chỉ rõ dòng và cột.', 'Chọn Minify để nén gọn khi cần gửi qua API.'],
   run: (v) => {
     const t = String(v.text ?? '').trim()
     if (!t) return {}
-    let o = parseJson(t)
+    let code=t
+    const changes:string[]=[]
+    try { parseJson(t) } catch(error){
+      if(!v.repair||v.mode==='validate')throw error
+      try{
+        code=jsonrepair(t)
+        parseJson(code)
+      }catch{throw Error((error as Error).message+' · Chưa thể sửa tự động.')}
+      changes.push('Đã tạo JSON hợp lệ. Hãy đối chiếu các khóa, giá trị và dấu phân cách với bản gốc.')
+      changes.push('Lỗi ban đầu · '+(error as Error).message)
+    }
+    let o:unknown
+    try{o=readJson(code)}catch(e){throw Error('Kiểm tra khóa trùng hoặc cấu trúc JSON. '+(e as Error).message)}
     if (v.sort) o = sortKeys(o)
-    const kind = Array.isArray(o) ? `mảng ${o.length} phần tử` : typeof o === 'object' && o ? `đối tượng ${Object.keys(o).length} khóa` : typeof o
+    const kind = isLosslessNumber(o)?'number':o===null?'null':Array.isArray(o) ? `mảng ${o.length} phần tử` : typeof o === 'object' && o ? `đối tượng ${Object.keys(o).length} khóa` : typeof o
     if (v.mode === 'validate') return { text: `✓ JSON hợp lệ (${kind}).` }
-    return { text: v.mode === 'minify' ? JSON.stringify(o) : JSON.stringify(o, null, v.indent === 'tab' ? '\t' : Number(v.indent)), textLang: 'json', stats: [['Kiểu gốc', kind]] }
+    return { ...review(t,changes),text:writeJson(o,null,v.mode==='minify'?undefined:v.indent==='tab'?'\t':Number(v.indent)||2),textLang:'json',stats:[['Kiểu gốc',kind]] }
   },
 }
 
@@ -229,12 +245,20 @@ const ndjson: ToolSpec = {
   help: ['Dán dữ liệu hoặc tải file UTF-8. Mỗi dòng chứa một giá trị JSON.', 'Dòng trống được bỏ qua. Kết quả giữ nguyên cách biểu diễn số và thứ tự bản ghi.'],
   run: (v) => {
     const records: string[] = []
+    const types=new Map<string,Map<string,number>>()
     const source = String(v.text ?? '').replace(/^\ufeff/, '').split(/\r?\n/)
     for (const [index, line] of source.entries()) {
       const record = line.replace(/^[ \t\r]+|[ \t\r]+$/g, '')
       if (!record) continue
       try {
-        JSON.parse(record)
+        const parsed=JSON.parse(record)
+        const fields=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?Object.entries(parsed):[['(gốc)',parsed]]
+        for(const [field,value] of fields){
+          const kind=value===null?'null':Array.isArray(value)?'array':typeof value
+          const counts=types.get(field)??new Map<string,number>()
+          counts.set(kind,(counts.get(kind)??0)+1)
+          types.set(field,counts)
+        }
       } catch (error) {
         throw new Error(`JSON không hợp lệ tại dòng ${index + 1}. ${(error as Error).message}`)
       }
@@ -245,6 +269,7 @@ const ndjson: ToolSpec = {
       text: `[\n  ${records.join(',\n  ')}\n]`,
       textLang: 'json',
       stats: [['Số bản ghi hợp lệ', String(records.length)]],
+      tables:[{title:'Kiểu dữ liệu theo trường',columns:['Trường','Kiểu','Số lần','Tỷ lệ trên tổng (%)'],rows:[...types].flatMap(([k,counts])=>[...counts].map(([kind,n])=>[k,kind,n,n*100/records.length]))}],
     }
   },
 }

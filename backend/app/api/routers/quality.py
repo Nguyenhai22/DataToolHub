@@ -27,8 +27,8 @@ async def type_check(file: UploadFile = File(...), sheet: str = Form(""), expect
 
 
 @router.post("/compare")
-async def compare(file: UploadFile = File(...), file_b: UploadFile = File(...), sheet: str = Form(""), keys: str = Form(""), ws: Workspace = Depends(get_workspace)):
-    return svc.compare(await ws.save(file), await ws.save(file_b), sheet, keys)
+async def compare(file: UploadFile = File(...), file_b: UploadFile = File(...), sheet: str = Form(""), keys: str = Form(""), atol: float = Form(1e-8, ge=0), rtol_pct: float = Form(0.001, ge=0), ws: Workspace = Depends(get_workspace)):
+    return svc.compare(await ws.save(file), await ws.save(file_b), sheet, keys, atol, rtol_pct)
 
 
 @router.post("/missing-records")

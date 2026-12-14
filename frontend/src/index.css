@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@media print {
+  body:has(.print-analysis) *:not(:has(.print-analysis),.print-analysis,.print-analysis *) {display:none!important}
+  body:has(.print-analysis) *:has(.print-analysis), .print-analysis, .print-analysis div {max-height:none!important;overflow:visible!important;position:static!important}
+  body:has(.print-analysis) *:has(.print-analysis) {display:block!important;width:100%!important;padding:0!important}
+  .print-analysis button:not(th button), .print-analysis input {display:none!important}
+  .print-analysis {print-color-adjust:exact;font-size:10pt;color:#111;background:white}
+  .print-analysis table {white-space:normal;font-size:8pt}
+  .print-analysis tr {break-inside:avoid}
+}
+
 :root { color-scheme: dark; }
 html, body, #root { height: 100%; }
 body {

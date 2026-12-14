@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { init, use } from 'echarts/core'
-import { BarChart } from 'echarts/charts'
+import { BarChart, LineChart, ScatterChart } from 'echarts/charts'
 import { DataZoomComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { ProductionChartData } from '../../types'
 
-use([BarChart,DataZoomComponent,GridComponent,LegendComponent,MarkLineComponent,TooltipComponent,CanvasRenderer])
+use([BarChart,LineChart,ScatterChart,DataZoomComponent,GridComponent,LegendComponent,MarkLineComponent,TooltipComponent,CanvasRenderer])
 
 export default function ProductionChart({data}:{data:ProductionChartData}) {
+  const [mode,setMode]=useState('bar')
   const container=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const element=container.current
@@ -22,13 +23,16 @@ export default function ProductionChart({data}:{data:ProductionChartData}) {
       xAxis:{type:'category',data:data.labels,axisLabel:{hideOverlap:true,rotate:data.labels.length>5?25:0}},
       yAxis:{type:'value',name:data.unit,splitLine:{lineStyle:{color:'#2b2a5c'}}},
       dataZoom:data.labels.length>12?[{type:'inside',startValue:0,endValue:11}]:undefined,
-      series:data.series.map((item,i)=>({type:'bar',name:item.name,data:item.values,stack:data.stack?'total':undefined,
+      series:data.series.map((item,i)=>({type:mode==='area'?'line':mode,name:item.name,data:item.values,areaStyle:mode==='area'?{opacity:.18}:undefined,stack:data.stack&&mode!=='scatter'?'total':undefined,
         markLine:i===0&&data.target!==undefined?{symbol:'none',lineStyle:{color:'#ffb547',width:2},label:{formatter:'Takt {c}',color:'#ffcb84'},data:[{yAxis:data.target}]}:undefined,
       })),
     })
     const observer=new ResizeObserver(()=>chart.resize())
     observer.observe(element)
     return ()=>{observer.disconnect();chart.dispose()}
-  },[data])
-  return <div ref={container} role="img" aria-label={`Biểu đồ kết quả theo ${data.unit}`} className="h-80 w-full" />
+  },[data,mode])
+  return <><div className="flex flex-wrap gap-1">{['Cột','Đường','Vùng','Điểm'].map((label,i)=>{
+    const key=['bar','line','area','scatter'][i]
+    return <button type="button" key={key} className={key===mode?'btn-primary':'btn-ghost'} onClick={()=>setMode(key)}>{label}</button>
+  })}</div><div ref={container} role="img" aria-label={`Biểu đồ kết quả theo ${data.unit}`} className="h-80 w-full" /></>
 }

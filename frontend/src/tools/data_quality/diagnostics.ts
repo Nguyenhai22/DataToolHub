@@ -58,11 +58,15 @@ export const joinAudit: ToolSpec = {
     const b = countKeys(v.right, v.rightKeys, v.delimiter, 'B')
     if (a.arity !== b.arity) throw new Error('Hai bảng phải có cùng số cột khóa.')
     let inner = 0, unmatchedA = a.blanks, unmatchedB = b.blanks, manyToMany = 0
+    const relations=new Map<string,number[]>()
     const details: [string, number, number, number, number][] = []
     for (const key of new Set([...a.counts.keys(), ...b.counts.keys()])) {
       const left = a.counts.get(key) ?? 0
       const right = b.counts.get(key) ?? 0
       const matched = left * right
+      const relation=!left?'Chỉ B':!right?'Chỉ A':(left===1?'1':'N')+':'+(right===1?'1':'N')
+      const tally=relations.get(relation)??[0,0,0,0]
+      relations.set(relation,[tally[0]+1,tally[1]+left,tally[2]+right,tally[3]+matched])
       inner += matched
       if (!right) unmatchedA += left
       if (!left) unmatchedB += right
@@ -79,7 +83,7 @@ export const joinAudit: ToolSpec = {
         ['Dòng A không khớp', String(unmatchedA)], ['Dòng B không khớp', String(unmatchedB)],
         ['Dòng có khóa rỗng (A / B)', `${a.blanks} / ${b.blanks}`],
       ],
-      tables: [{ title: 'Khóa trùng hoặc không khớp', columns, rows: details.slice(0, 200), total: details.length }],
+      tables: [{ title: 'Khóa trùng hoặc không khớp', columns, rows: details.slice(0, 200), total: details.length },{title:'Quan hệ khóa không rỗng',columns:['Quan hệ','Số khóa','Dòng A','Dòng B','INNER JOIN'],rows:[...relations].map(([k,v])=>[k,...v])}],
       download: { filename: 'join-audit.csv', blob: new Blob([toCsv(columns, details)], { type: 'text/csv;charset=utf-8' }) },
     }
   },
@@ -157,7 +161,7 @@ export const ndjsonContract: ToolSpec = {
     const columns = ['Dòng gốc', 'Trường', 'Phát hiện', 'Kiểu yêu cầu']
     return {
       stats: [['Bản ghi', String(total)], ['Đạt', String(total - failed)], ['Không đạt', String(failed)], ['Lỗi', String(issues.length)]],
-      tables: [{ title: 'Vi phạm quy tắc', columns, rows: issues.slice(0, 200), total: issues.length }],
+      tables: [{ title: 'Vi phạm quy tắc', columns, rows: issues.slice(0, 200), total: issues.length },{title:'Tần suất vi phạm',columns:['Trường','Số lỗi'],rows:[...issues.reduce((m,r)=>m.set(r[1],(m.get(r[1])??0)+1),new Map<string,number>())]}],
       download: { filename: 'ndjson-contract.csv', blob: new Blob([toCsv(columns, issues)], { type: 'text/csv;charset=utf-8' }) },
     }
   },

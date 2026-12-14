@@ -18,8 +18,10 @@ export const dataQualitySpecs: Record<string, ToolSpec> = {
     sample: { expected: 'So_luong:int\nDon_gia:float\nNgay:date' }, sampleFiles: dirty,
     help: ['Không nhập gì: tool tự nhận diện kiểu từng cột.', 'Nhập kiểu mong đợi: tool liệt kê từng ô sai (cột, dòng Excel, giá trị).', S],
   }),
-  'data-compare': serverSpec('/api/quality/compare', [fileF(false, 'File A (bản gốc)'), { name: 'file_b', label: 'File B (bản cần so sánh)', type: 'file', accept: '.xlsx,.xlsm,.xls,.csv,.tsv,.txt,.log' }, sheetF, { name: 'keys', label: 'Cột khóa (Primary Key)', type: 'text', placeholder: 'ID', hint: 'Có thể nhiều cột, cách nhau dấu phẩy.' }], {
-    sample: { keys: 'ID' }, sampleFiles: [{ label: 'File A', href: 'sample_compare_a.csv' }, { label: 'File B', href: 'sample_compare_b.csv' }],
+  'data-compare': serverSpec('/api/quality/compare', [fileF(false, 'File A (bản gốc)'), { name: 'file_b', label: 'File B (bản cần so sánh)', type: 'file', accept: '.xlsx,.xlsm,.xls,.csv,.tsv,.txt,.log' }, sheetF, { name: 'keys', label: 'Cột khóa (Primary Key)', type: 'text', placeholder: 'ID', hint: 'Có thể nhiều cột, cách nhau dấu phẩy.' },
+    {name:'atol',label:'Sai số tuyệt đối',type:'number',min:0,step:0.00000001,half:true},
+    {name:'rtol_pct',label:'Sai số tương đối (%)',type:'number',min:0,step:0.00001,half:true,hint:'Chấp nhận nếu |A − B| ≤ sai số tuyệt đối + |B| × tỷ lệ. Nhập cả hai bằng 0 để so sánh chính xác.'}], {
+    defaults:{atol:1e-8,rtol_pct:.001},sample: { keys: 'ID' }, sampleFiles: [{ label: 'File A', href: 'sample_compare_a.csv' }, { label: 'File B', href: 'sample_compare_b.csv' }],
     help: ['Chọn File A và File B, nhập cột khóa có ở cả hai file.', 'Kết quả: bản ghi chỉ có ở A, chỉ có ở B, và từng ô khác giá trị (khóa, cột, giá trị A/B).', S],
   }),
   'missing-record-finder': serverSpec('/api/quality/missing-records', [fileF(), sheetF, { name: 'column', label: 'Cột dãy số / ngày giờ', type: 'text', placeholder: 'ID' }, { name: 'step', label: 'Bước nhảy', type: 'text', half: true, placeholder: '1', hint: 'Số: bước nhảy (1, 5…). Ngày giờ: 1 = ngày, H = giờ, M = phút.' }], {

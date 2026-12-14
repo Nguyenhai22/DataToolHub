@@ -1,41 +1,14 @@
 import { AlertTriangle, Download, FileDown, XCircle } from 'lucide-react'
 import { lazy, Suspense } from 'react'
-import type { Result, TableData } from '../../types'
-import { downloadBlob, toCsv } from '../../utils/format'
+import type { Result } from '../../types'
+import { downloadBlob } from '../../utils/format'
 import { CopyButton } from '../common/CopyButton'
 import ParetoChart from './ParetoChart'
 
 const ProductionChart = lazy(() => import('./ProductionChart'))
 
-function DataTable({ t }: { t: TableData }) {
-  const tsv = [t.columns, ...t.rows].map((r) => r.map((c) => (c == null ? '' : String(c))).join('\t')).join('\n')
-  const shown = t.rows.length, total = t.total ?? shown
-  return (
-    <div className="overflow-hidden rounded-lg border border-line">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-ink-700/50 px-3 py-2">
-        <span className="text-sm font-medium">{t.title ?? 'Bảng kết quả'}</span>
-        <span className="text-xs text-mute">{total > shown ? `hiển thị ${shown.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} dòng` : `${total.toLocaleString('vi-VN')} dòng`}</span>
-        <span className="ml-auto flex gap-1.5">
-          <CopyButton text={tsv} label="Copy bảng" />
-          <button type="button" className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => downloadBlob(new Blob([toCsv(t.columns, t.rows)], { type: 'text/csv;charset=utf-8' }), `${(t.title ?? 'bang').replace(/\s+/g, '_')}.csv`)}><FileDown size={14} /> CSV</button>
-        </span>
-      </div>
-      <div className="max-h-[380px] overflow-auto">
-        <table className="w-full border-collapse text-left text-[13px]">
-          <thead className="sticky top-0 bg-ink-700"><tr>{t.columns.map((c, i) => <th key={i} className="whitespace-nowrap border-b border-line px-3 py-2 font-medium text-uv-soft">{c}</th>)}</tr></thead>
-          <tbody>
-            {t.rows.length === 0 && <tr><td className="px-3 py-4 text-mute" colSpan={t.columns.length || 1}>Không có dòng nào.</td></tr>}
-            {t.rows.map((r, i) => (
-              <tr key={i} className="odd:bg-ink-900/40 hover:bg-ink-600/50">
-                {r.map((c, j) => <td key={j} className="max-w-[320px] truncate whitespace-nowrap border-b border-line/40 px-3 py-1.5 font-mono text-[12.5px]" title={c == null ? '' : String(c)}>{c == null ? <span className="text-mute/50">∅</span> : typeof c === 'number' ? c.toLocaleString('vi-VN', { maximumFractionDigits: 6 }) : String(c)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
+import BalanceScenario from './BalanceScenario'
+import ResultAnalysis, { OeeScenario } from './ResultAnalysis'
 
 export default function ResultBox({ result, error, busy }: { result: Result | null; error: string | null; busy: boolean }) {
   const empty = !result || (!result.text && !result.stats?.length && !result.tables?.length && !result.download && !result.chart && !result.productionChart && !result.warnings?.length)
@@ -48,6 +21,13 @@ export default function ResultBox({ result, error, busy }: { result: Result | nu
       {busy && <div className="h-1 overflow-hidden rounded bg-ink-700"><div className="h-full w-1/3 animate-pulse rounded bg-uv" /></div>}
       {!error && result && (
         <>
+          {result.correction&&<section className="space-y-2 rounded-xl border border-uv/50 bg-uv/10 p-3 text-sm">
+            <strong>Bản sửa đề xuất</strong>
+            <ul className="list-disc pl-5 max-h-40 overflow-auto">{result.correction.changes.map(change=><li key={change}>{change}</li>)}</ul>
+            <details><summary className="cursor-pointer text-uv-soft">Đối chiếu với bản gốc</summary>
+              <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-900 p-3 text-xs">{result.correction.original}</pre>
+            </details>
+          </section>}
           {result.warnings?.map((w, i) => <div key={i} className="flex gap-3 rounded-xl border border-warn/40 bg-warn/10 p-3"><AlertTriangle className="mt-0.5 shrink-0 text-warn" size={17} /><p className="text-sm leading-relaxed">{w}</p></div>)}
           {result.download && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ok/40 bg-ok/10 p-3">
@@ -62,7 +42,8 @@ export default function ResultBox({ result, error, busy }: { result: Result | nu
               {result.stats.map(([k, v]) => <div key={k} className="rounded-lg border border-line bg-ink-900/60 px-3 py-2"><dt className="text-xs text-mute">{k}</dt><dd className="mt-0.5 break-words font-display text-lg font-bold leading-tight">{v}</dd></div>)}
             </dl>
           )}
-          {result.chart && <div className="rounded-lg border border-line bg-ink-900/60 p-3"><ParetoChart data={result.chart} /></div>}
+          {result.balance && <BalanceScenario plan={result.balance}/>}
+          {result.oee && <OeeScenario base={result.oee} />}{result.chart && <div className="rounded-lg border border-line bg-ink-900/60 p-3"><ParetoChart data={result.chart} /></div>}
           {result.productionChart && <div className="min-w-0 rounded-lg border border-line bg-ink-900/60 p-2">
             <Suspense fallback={<p role="status">Đang mở biểu đồ…</p>}><ProductionChart data={result.productionChart} /></Suspense>
           </div>}
@@ -78,7 +59,7 @@ export default function ResultBox({ result, error, busy }: { result: Result | nu
               <pre className="max-h-[460px] overflow-auto whitespace-pre-wrap break-words bg-ink-900 p-4 font-mono text-[13px] leading-relaxed">{result.text}</pre>
             </div>
           )}
-          {result.tables?.map((t, i) => <DataTable key={i} t={t} />)}
+          {result.tables?.map((t, i) => <ResultAnalysis key={i} t={t} />)}
         </>
       )}
     </div>

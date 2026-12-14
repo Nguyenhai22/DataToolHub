@@ -12,7 +12,12 @@ export function tokenize(src: string): { toks: Tok[]; errors: { at: number; msg:
     if (c === '"') { let j = i + 1; for (; j < src.length; j++) { if (src[j] === '"') { if (src[j + 1] === '"') j++; else break } } if (j >= src.length) { errors.push({ at: i, msg: 'Chuỗi mở bằng " chưa được đóng.' }); break } toks.push({ k: 'str', v: src.slice(i, j + 1), at: i }); i = j + 1; continue }
     if (c === "'" || /[\p{L}_]/u.test(c)) {
       let j = i
-      if (c === "'") { j = src.indexOf("'", i + 1); if (j < 0) { errors.push({ at: i, msg: "Tên bảng mở bằng ' chưa được đóng." }); break } j++ } else while (j < src.length && /[\p{L}\p{N}_.]/u.test(src[j])) j++
+      if (c === "'") {
+        j = src.indexOf("'", i + 1)
+        while(j>=0&&src[j+1]==="'")j=src.indexOf("'",j+2)
+        if (j < 0) { errors.push({ at: i, msg: "Tên bảng mở bằng ' chưa được đóng." }); break }
+        j++
+      } else while (j < src.length && /[\p{L}\p{N}_.]/u.test(src[j])) j++
       if (src[j] === '[') { const e = src.indexOf(']', j); if (e < 0) { errors.push({ at: j, msg: 'Thiếu dấu “]” đóng tên cột.' }); break } toks.push({ k: 'ref', v: src.slice(i, e + 1), at: i }); i = e + 1 } else { toks.push({ k: c === "'" ? 'ref' : 'id', v: src.slice(i, j), at: i }); i = j }
       continue
     }
@@ -97,7 +102,7 @@ function formatBlock(toks: Tok[], width: number, upper: boolean): string {
   let head = ''
   let body = toks
   const eq = toks.findIndex((t) => t.k === 'op' && t.v === '=')
-  if (eq > 0 && toks.slice(0, eq).every((t) => t.k === 'id' || t.k === 'ref' || t.k === 'str') && toks[0].k !== 'cm') { head = toks.slice(0, eq).map((t) => t.v).join(' ') + ' ='; body = toks.slice(eq + 1) }
+  if (eq > 0 && toks[0].v.toUpperCase()!=='VAR' && toks.slice(0, eq).every((t) => t.k === 'id' || t.k === 'ref' || t.k === 'str' || t.v === '%')) { head = toks.slice(0, eq).map((t) => t.v).join(' ') + ' ='; body = toks.slice(eq + 1) }
   const lead: string[] = []
   while (body[0]?.k === 'cm') lead.push(body.shift()!.v)
   // VAR / RETURN
@@ -144,10 +149,10 @@ export function checkDax(src: string): [string, number, number, string][] {
     if (t.k === 'comma' && nx?.k === 'comma') out.push(['Lỗi', ...pos(nx.at), 'Hai dấu phân cách liên tiếp – thiếu đối số ở giữa.'])
     if (t.k === 'comma' && nx?.k === 'rp') out.push(['Lỗi', ...pos(t.at), 'Dấu phẩy thừa trước dấu đóng ngoặc.'])
     if (t.k === 'op' && t.v === '==') out.push(['Cảnh báo', ...pos(t.at), 'DAX dùng “=” để so sánh; “==” chỉ có nghĩa là bằng tuyệt đối (kiểu & giá trị) trong vài trường hợp.'])
-    if (t.k === 'op' && nx && nx.k === 'op' && !'+-'.includes(nx.v)) out.push(['Lỗi', ...pos(nx.at), `Hai toán tử liên tiếp “${t.v} ${nx.v}”.`])
+    if (t.k === 'op' && nx && nx.k === 'op' && !'+-'.includes(nx.v) && !(t.v==='%' && nx.v==='=' && stack.length===0)) out.push(['Lỗi', ...pos(nx.at), `Hai toán tử liên tiếp “${t.v} ${nx.v}”.`])
     if (t.k === 'id' && nx?.k === 'lp' && nx.v === '(') {
       const u = t.v.toUpperCase()
-      if (!FUNCS.includes(u) && !u.includes('.')) { const best = FUNCS.map((f) => [f, lev(u, f)] as const).sort((a, b) => a[1] - b[1])[0]; out.push(['Cảnh báo', ...pos(t.at), best[1] <= 2 ? `Hàm “${t.v}” không có trong danh sách hàm DAX phổ biến – ý bạn là ${best[0]}?` : `Hàm “${t.v}” không có trong danh sách hàm DAX phổ biến (có thể là hàm mới hoặc gõ sai).`]) }
+      if (u.length<=40 && !FUNCS.includes(u) && !u.includes('.')) { const best = FUNCS.map((f) => [f, lev(u, f)] as const).sort((a, b) => a[1] - b[1])[0]; out.push(['Cảnh báo', ...pos(t.at), best[1] <= 2 ? `Hàm “${t.v}” không có trong danh sách hàm DAX phổ biến – ý bạn là ${best[0]}?` : `Hàm “${t.v}” không có trong danh sách hàm DAX phổ biến (có thể là hàm mới hoặc gõ sai).`]) }
     }
   })
   stack.forEach((o) => out.push(['Lỗi', ...pos(o.at), `Dấu “${o.v}” mở ở đây chưa được đóng.`]))

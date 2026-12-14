@@ -104,33 +104,47 @@ const oee: ToolSpec = {
     const w: string[] = []
     if (P > 1) w.push(`Performance = ${(P * 100).toFixed(1)}% > 100%: chu kỳ chuẩn có thể đang nhập quá cao hoặc đếm sản lượng sai. OEE được tính với Performance giới hạn 100%.`)
     const pc = (x: number) => `${(x * 100).toFixed(2)}%`
-    return { warnings: w, stats: [['OEE', pc(O)], ['Availability', pc(A)], ['Performance', pc(Math.min(P, 1))], ['Quality', pc(Q)], ['Thời gian chạy', `${nf(run)} phút`], ['Đánh giá', level(O * 100)]], tables: [{ title: 'Phân tích tổn thất', columns: ['Nhóm tổn thất', 'Quy đổi (phút)'], rows: [['Dừng máy (Availability)', +down.toFixed(1)], ['Giảm tốc độ (Performance)', +Math.max(0, run - Math.min(P, 1) * run).toFixed(1)], ['Sản phẩm lỗi (Quality)', +(Math.min(P, 1) * run * (1 - Q)).toFixed(1)], ['Thời gian tạo giá trị', +(O * planned).toFixed(1)]] }] }
+    return { oee:[A,Math.min(P,1),Q], warnings: w, stats: [['OEE', pc(O)], ['Availability', pc(A)], ['Performance', pc(Math.min(P, 1))], ['Quality', pc(Q)], ['Thời gian chạy', `${nf(run)} phút`], ['Đánh giá', level(O * 100)]], tables: [{ title: 'Phân tích tổn thất', columns: ['Nhóm tổn thất', 'Quy đổi (phút)'], rows: [['Dừng máy (Availability)', +down.toFixed(1)], ['Giảm tốc độ (Performance)', +Math.max(0, run - Math.min(P, 1) * run).toFixed(1)], ['Sản phẩm lỗi (Quality)', +(Math.min(P, 1) * run * (1 - Q)).toFixed(1)], ['Thời gian tạo giá trị', +(O * planned).toFixed(1)]] },{title:'Thành phần OEE',columns:['Thành phần','Tỷ lệ (%)'],rows:[['Availability',100*A],['Performance',100*Math.min(P,1)],['Quality',100*Q],['OEE',100*O]]}] }
   },
 }
 
 const downtime: ToolSpec = {
   live: true,
-  fields: [{ name: 'input', label: 'Nguyên nhân dừng máy, số phút (mỗi dòng một sự kiện)', type: 'textarea', rows: 10, placeholder: 'Kẹt giấy, 25\nThay mực UV, 40' }],
+  fields: [{ name: 'input', label: 'Nguyên nhân dừng máy, số phút (mỗi dòng một sự kiện)', type: 'textarea', rows: 10, placeholder: 'Kẹt giấy, 25\nThay mực UV, 40',hint:'Hoặc nhập theo mẫu 2026-04-01 08:00, M01, Kẹt giấy, 25' },
+    {name:'failures',label:'Mỗi dòng là một sự cố, số phút là thời gian sửa chữa',type:'checkbox',optional:true},
+    {name:'uptime',label:'Tổng thời gian vận hành của các máy (phút)',type:'number',optional:true,min:0,showIf:v=>v.failures}],
   sample: { input: 'Kẹt giấy, 25\nThay mực UV, 40\nChờ vật tư, 55\nKẹt giấy, 18\nHiệu chỉnh màu, 35\nLỗi đèn UV, 120\nThay mực UV, 22\nChờ vật tư, 30\nVệ sinh đầu in, 15\nLỗi đèn UV, 80\nMất điện, 10' },
   help: ['Mỗi dòng: Nguyên nhân, số phút (cách nhau dấu phẩy, chấm phẩy hoặc Tab).', 'Các sự kiện cùng nguyên nhân được cộng dồn.', 'Biểu đồ Pareto: cột tím = nhóm chiếm ~80% tổng thời gian dừng cần xử lý trước.'],
   run: (v): Result => {
     const ls = lines(v.input)
     if (!ls.length) return {}
+    const events:(string|number|null)[][]=[]
     const m = new Map<string, { min: number; n: number }>(), bad: string[] = []
     ls.forEach((l, i) => {
       const p = l.split(/[,;\t]/).map((x) => x.trim())
       const val = Number((p[p.length - 1] ?? '').replace(',', '.'))
       if (p.length < 2 || !p[0] || !Number.isFinite(val) || val < 0) return void bad.push(`Dòng ${i + 1}: cần dạng “Nguyên nhân, số phút” – nhận được “${l}”.`)
-      const c = m.get(p.slice(0, -1).join(', ')) ?? { min: 0, n: 0 }
-      c.min += val; c.n += 1; m.set(p.slice(0, -1).join(', '), c)
+      const dated=p.length>=4&&/^\d{4}-\d{1,2}-\d{1,2}/.test(p[0])
+      const date=dated?parseDateTime(p[0]):null
+      const cause=p.slice(dated?2:0,-1).join(', ')
+      if(!p.at(-1)||!cause||(dated&&(!date||!p[1])))return void bad.push('Kiểm tra ngày, máy, nguyên nhân và số phút ở dòng '+(i+1))
+      events.push([i+1,cause,val,date?p[1]:null,date?ymd(date):null,date&&p[0].includes(':')?date.getHours():null,date?fmtDT(date):null])
+      const c=m.get(cause)??{min:0,n:0}
+      c.min+=val;c.n++;m.set(cause,c)
     })
     if (!m.size) throw new Error(bad.join('\n'))
     const sorted = [...m.entries()].sort((a, b) => b[1].min - a[1].min)
     const total = sorted.reduce((s, [, c]) => s + c.min, 0)
+    if (!total) throw new Error('Cần ít nhất một lần dừng có thời lượng dương để tính tỷ trọng.')
     let cum = 0
     const rows = sorted.map(([k, c], i) => { const before = cum; cum += c.min; return [i + 1, k, c.n, +c.min.toFixed(1), +((c.min / total) * 100).toFixed(1), +((cum / total) * 100).toFixed(1), before < total * 0.8 ? 'A (ưu tiên)' : 'B/C'] })
     const vital = rows.filter((r) => r[6] === 'A (ưu tiên)').length
-    return { warnings: bad, stats: [['Tổng dừng máy', `${nf(total)} phút (${nf(total / 60)} giờ)`], ['Số nguyên nhân', String(rows.length)], ['Nhóm chiếm ~80%', `${vital} nguyên nhân`]], chart: { labels: sorted.map(([k]) => k), bars: sorted.map(([, c]) => c.min), line: rows.map((r) => r[5] as number) }, tables: [{ title: 'Bảng Pareto', columns: ['#', 'Nguyên nhân', 'Số lần', 'Phút', '% tổng', '% tích lũy', 'Nhóm'], rows }] }
+    const reliability:[string,string][]=[]
+    if(v.failures){
+      reliability.push(['MTTR',nf(total/events.length)+' phút'])
+      if(v.uptime!=null&&String(v.uptime).trim()&&Number(v.uptime)>=0)reliability.push(['MTBF',nf(Number(v.uptime)/events.length)+' phút'])
+    }
+    return { warnings: bad, stats: [...reliability,['Tổng dừng máy', `${nf(total)} phút (${nf(total / 60)} giờ)`], ['Số nguyên nhân', String(rows.length)], ['Nhóm chiếm ~80%', `${vital} nguyên nhân`]], chart: { labels: sorted.map(([k]) => k), bars: sorted.map(([, c]) => c.min), line: rows.map((r) => r[5] as number) }, tables: [{ title: 'Bảng Pareto', columns: ['#', 'Nguyên nhân', 'Số lần', 'Phút', '% tổng', '% tích lũy', 'Nhóm','Phút/lần'], rows:rows.map((r,i)=>[...r,sorted[i][1].min/sorted[i][1].n]) },{title:'Nhật ký dừng máy',columns:['Dòng','Nguyên nhân','Phút','Máy','Ngày','Giờ','Bắt đầu'],rows:events.slice(0,2000),total:events.length}] }
   },
 }
 

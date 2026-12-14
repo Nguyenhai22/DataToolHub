@@ -34,14 +34,33 @@ def profile(up: Upload, sheet: str) -> dict:
         r = {"Cột": c, "Kiểu": str(df[c].dtype), "Có giá trị": int(s.notna().sum()), "NULL/trống": int(s.isna().sum()), "% NULL": round(s.isna().mean() * 100, 2), "Duy nhất": int(s.nunique())}
         if pd.api.types.is_numeric_dtype(df[c]):
             r.update({"Min": df[c].min(), "Max": df[c].max(), "Trung bình": round(float(df[c].mean()), 4) if s.notna().any() else None, "Trung vị": df[c].median(), "Độ lệch chuẩn": round(float(df[c].std()), 4) if s.notna().sum() > 1 else None})
-        top = s.value_counts().head(1)
+        if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s) and s.notna().any():
+            values = s.dropna().astype(float)
+            q1, q3, p90, p95, p99 = values.quantile([.25, .75, .90, .95, .99])
+            margin = 1.5 * (q3 - q1)
+            r.update({"P25": q1, "P75": q3, "P90": p90, "P95": p95, "P99": p99,
+                      "Ngoại lệ IQR": int(((values < q1-margin) | (values > q3+margin)).sum()),
+                      "Độ lệch": values.skew(), "Độ nhọn dư": values.kurt()})
+        counts = s.value_counts()
+        probabilities = counts / max(1, counts.sum())
+        r["Entropy (bit)"] = float(-(probabilities * np.log2(probabilities)).sum())
+        top = counts.head(1)
         r["Giá trị phổ biến"] = f"{top.index[0]} ({top.iloc[0]})" if len(top) else None
         rows.append(r)
     prof = pd.DataFrame(rows)
     dups = int(df.duplicated().sum())
+    sheets = {"Profile": prof, "Mau": df.head(1000)}
+    tables = [preview(prof, "Thống kê theo cột", 500), preview(df, "Dữ liệu mẫu", 100)]
+    nums = df.select_dtypes(include="number").iloc[:, :30]
+    if nums.shape[1] > 1:
+        corr = nums.corr(min_periods=2)
+        pairs = pd.DataFrame([(a, b, corr.loc[a, b]) for i, a in enumerate(nums) for b in nums.columns[i+1:]],
+                             columns=["Biến X", "Biến Y", "Pearson r"]).dropna()
+        sheets["Pearson"] = pairs
+        tables.append(preview(pairs, "Tương quan Pearson (tối đa 30 cột số đầu)", 500))
     return ok(
         stats=[("Số dòng", fmt_n(len(df))), ("Số cột", len(df.columns)), ("Dòng trùng hoàn toàn", fmt_n(dups)), ("Bộ nhớ", f"{df.memory_usage(deep=True).sum() / 1024:,.0f} KB")],
-        tables=[preview(prof, "Thống kê theo cột", 500), preview(df, "Dữ liệu mẫu", 20)], download=save_sheets({"Profile": prof, "Mau": df.head(1000)}, f"{up.stem}_profile"),
+        tables=tables, download=save_sheets(sheets, f"{up.stem}_profile"),
     )
 
 
@@ -121,7 +140,7 @@ def type_check(up: Upload, sheet: str, expected: str) -> dict:
               warnings=[f"Phát hiện {len(bad_df)} ô sai kiểu mong đợi."] if len(bad_df) else [], download=save_sheets({"Kieu_du_lieu": summary, "O_sai": bad_df}, f"{up.stem}_type_check"))
 
 
-def compare(a: Upload, b: Upload, sheet: str, keys: str) -> dict:
+def compare(a: Upload, b: Upload, sheet: str, keys: str, atol: float = 1e-8, rtol_pct: float = 0.001) -> dict:
     da, db = read_table(a, sheet or None), read_table(b, sheet or None)
     ks = split_list(keys)
     if not ks:
@@ -144,20 +163,22 @@ def compare(a: Upload, b: Upload, sheet: str, keys: str) -> dict:
         x, y = both[f"{c}__A"], both[f"{c}__B"]
         xn, yn = pd.to_numeric(x, errors="coerce"), pd.to_numeric(y, errors="coerce")
         if xn.notna().sum() == x.notna().sum() and yn.notna().sum() == y.notna().sum() and x.notna().any():
-            same = np.isclose(xn.fillna(np.nan), yn.fillna(np.nan), equal_nan=True)
+            same = np.isclose(xn.fillna(np.nan), yn.fillna(np.nan), equal_nan=True, atol=atol, rtol=rtol_pct / 100)
         else:
             same = (x.astype(str).str.strip() == y.astype(str).str.strip()) | (x.isna() & y.isna())
         for idx in both.index[~np.asarray(same)]:
             diffs.append({**{k: both.at[idx, k] for k in ks}, "Cột": c, "Giá trị A": x[idx], "Giá trị B": y[idx]})
     diff_df = pd.DataFrame(diffs, columns=ks + ["Cột", "Giá trị A", "Giá trị B"])
+    differences = diff_df["Cột"].value_counts().rename_axis("Tên cột").reset_index(name="Số ô khác")
+    diff_df["B − A (số)"] = pd.to_numeric(diff_df["Giá trị B"], errors="coerce").astype(float) - pd.to_numeric(diff_df["Giá trị A"], errors="coerce").astype(float)
     for lbl, d in (("A", da), ("B", db)):
         extra = [c for c in d.columns if c not in (db.columns if lbl == "A" else da.columns)]
         if extra:
             warns.append(f"Cột chỉ có ở File {lbl}: {', '.join(extra)} (không so sánh).")
     return ok(
         stats=[("Dòng File A", fmt_n(len(da))), ("Dòng File B", fmt_n(len(db))), ("Chỉ có ở A", fmt_n(len(only_a))), ("Chỉ có ở B", fmt_n(len(only_b))), ("Ô khác giá trị", fmt_n(len(diff_df))), ("Khóa", ", ".join(ks))],
-        tables=[preview(diff_df, "Khác giá trị (cùng khóa)"), preview(only_a, "Chỉ có ở File A"), preview(only_b, "Chỉ có ở File B")], warnings=warns,
-        download=save_sheets({"Khac_gia_tri": diff_df, "Chi_co_o_A": only_a, "Chi_co_o_B": only_b}, "so_sanh_du_lieu"),
+        tables=[preview(diff_df, "Khác giá trị (cùng khóa)"), preview(only_a, "Chỉ có ở File A"), preview(only_b, "Chỉ có ở File B"), preview(differences, "Khác biệt theo cột")], warnings=warns,
+        download=save_sheets({"Khac_gia_tri": diff_df, "Chi_co_o_A": only_a, "Chi_co_o_B": only_b, "Theo_cot": differences}, "so_sanh_du_lieu"),
     )
 
 
