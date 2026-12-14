@@ -1,8 +1,8 @@
 # DataToolHub
 
-Bộ **73 công cụ** cho Data Analyst, Data Engineer và Industrial Engineering. **100% non-AI** – không ML, không LLM, không API bên ngoài. Giao diện Dark Mode, mã nguồn mở (MIT).
+Bộ **84 công cụ** cho Data Analyst, Data Engineer và Industrial Engineering. Các phép dự báo dùng mô hình thống kê chạy cục bộ. Giao diện Dark Mode, mã nguồn mở (MIT).
 
-- **Local (48 tool):** chạy hoàn toàn trên trình duyệt, gồm đo thời gian và cân bằng chuyền, công suất sản xuất, phân rã KPI, SQL và kiểm tra dữ liệu. Dữ liệu không rời máy bạn.
+- **Local (59 tool):** chạy hoàn toàn trên trình duyệt, gồm dự báo, đo thời gian và cân bằng chuyền, công suất sản xuất, phân rã KPI, SQL và kiểm tra dữ liệu. Dữ liệu không rời máy bạn.
 - **Server (25 tool):** xử lý file qua FastAPI – Excel/CSV merge, filter, dedupe; Data Quality; UV Log Analyzer; ảnh & PDF… File tạm tự xóa.
 
 ## Chạy local
@@ -25,6 +25,16 @@ npm run dev                                            # http://localhost:5173
 ```
 
 Chỉ cần dùng tool Local? Chạy frontend là đủ, không cần backend.
+
+## Forecast · Dự báo
+
+Mở **Forecast → So sánh mô hình**, chọn **Nạp dữ liệu mẫu** rồi **Chạy dự báo**. Có thể dán chuỗi số từ cũ đến mới hoặc dùng bảng CSV, TSV, Excel (.xlsx) có cột thời gian và giá trị. Mỗi dòng tương ứng một kỳ. Khi dự báo vật tư ít phát sinh, giữ cả các kỳ nhu cầu bằng 0.
+
+Nhóm có 11 công cụ với 23 mô hình thuộc bảy họ gồm dự báo cơ sở, trung bình trượt, xu hướng và tự hồi quy, san bằng mũ, mùa vụ, nhu cầu gián đoạn và tổ hợp. Ba công cụ lập kế hoạch dùng các dự báo này để tính tồn kho, công suất và kịch bản nhu cầu.
+
+Chế độ tự chọn giữ riêng các kỳ cuối để xếp hạng theo MAE, RMSE hoặc sMAPE. Sau đó mô hình được tính lại trên toàn bộ lịch sử để dự báo các kỳ tiếp theo. Đổi mô hình trên biểu đồ để đối chiếu kết quả. Để đổi mô hình lập kế hoạch, chọn trong phần đầu vào và chạy lại. Kết quả trên một đoạn kiểm tra có thể không đại diện cho tương lai.
+
+Chạy `node check-forecast.mjs` từ thư mục `frontend` để kiểm thử các mô hình và dữ liệu đầu vào.
 
 ## Sửa lỗi trong SQL, DAX và JSON Formatter
 

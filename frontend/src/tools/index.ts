@@ -9,6 +9,7 @@ import { industrialSpecs } from './industrial'
 import { powerbiSpecs } from './powerbi_dax'
 import { productionSpecs } from './production_qc'
 import { sqlSpecs } from './sql_db'
+import { forecastSpecs } from './forecast'
 
 /** Gộp spec của tất cả nhóm – thêm công cụ mới chỉ cần khai báo ở toolRegistry.ts + spec trong nhóm tương ứng. */
 export const specs: Record<string, ToolSpec> = {
@@ -16,4 +17,5 @@ export const specs: Record<string, ToolSpec> = {
   'join-cardinality-audit': joinAudit,
   'ndjson-contract-checker': ndjsonContract,
   ...industrialSpecs,
+  ...forecastSpecs,
 }

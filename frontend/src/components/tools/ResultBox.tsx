@@ -6,6 +6,7 @@ import { CopyButton } from '../common/CopyButton'
 import ParetoChart from './ParetoChart'
 
 const ProductionChart = lazy(() => import('./ProductionChart'))
+const ForecastChart = lazy(() => import('./ForecastChart'))
 
 import BalanceScenario from './BalanceScenario'
 import ResultAnalysis, { OeeScenario } from './ResultAnalysis'
@@ -42,6 +43,7 @@ export default function ResultBox({ result, error, busy }: { result: Result | nu
               {result.stats.map(([k, v]) => <div key={k} className="rounded-lg border border-line bg-ink-900/60 px-3 py-2"><dt className="text-xs text-mute">{k}</dt><dd className="mt-0.5 break-words font-display text-lg font-bold leading-tight">{v}</dd></div>)}
             </dl>
           )}
+          {result.forecast && <Suspense fallback="Đang vẽ dự báo…"><ForecastChart data={result.forecast}/></Suspense>}
           {result.balance && <BalanceScenario plan={result.balance}/>}
           {result.oee && <OeeScenario base={result.oee} />}{result.chart && <div className="rounded-lg border border-line bg-ink-900/60 p-3"><ParetoChart data={result.chart} /></div>}
           {result.productionChart && <div className="min-w-0 rounded-lg border border-line bg-ink-900/60 p-2">

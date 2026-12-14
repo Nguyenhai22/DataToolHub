@@ -80,6 +80,18 @@ try{
     if(await run("document.body.innerText.includes('Bản sửa đề xuất')"))throw Error(lang+' toggle')
     console.log(lang+' preview and toggle passed')
   }
+  await send('Page.navigate',{url:'http://127.0.0.1:4298/tool/forecast-compare'})
+  await pause(700)
+  await click('Nạp dữ liệu mẫu')
+  await pause(250)
+  await click('Chạy dự báo')
+  await pause(1100)
+  for(const tab of ['Tương lai','Kiểm tra','Sai số']){
+    await click(tab)
+    await pause(300)
+    if(!await run("document.querySelector('[aria-label=\"Dự báo · "+tab+"\"] canvas')?.width"))throw Error('Forecast view '+tab)
+  }
+  console.log('Forecast chart and validation views passed')
   socket.close()
 }finally{
   clearTimeout(timeout)

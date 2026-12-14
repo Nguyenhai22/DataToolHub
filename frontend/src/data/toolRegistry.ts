@@ -1,6 +1,7 @@
 import type { GroupMeta, Runtime, ToolMeta } from '../types'
 
 export const GROUPS: GroupMeta[] = [
+  { id:'forecast',name:'Forecast · Dự báo',short:'Forecast',desc:'Dự báo chuỗi thời gian, kiểm tra sai số và lập kế hoạch nhu cầu.',color:'#38cbb5',icon:'Activity' },
   { id: 'excel_csv', name: 'Excel & CSV', short: 'Excel/CSV', desc: 'Ghép, chuyển đổi, lọc và làm sạch dữ liệu bảng.', color: '#3ddc97', icon: 'FileSpreadsheet' },
   { id: 'sql_db', name: 'SQL & Database', short: 'SQL', desc: 'Viết, tạo, kiểm tra và tối ưu thao tác SQL.', color: '#5ca8ff', icon: 'Database' },
   { id: 'powerbi_dax', name: 'Power BI & DAX', short: 'Power BI', desc: 'DAX, Power Query (M) và bảng ngày tháng chuẩn.', color: '#ffc93c', icon: 'BarChart3' },
@@ -97,6 +98,17 @@ const rows: Row[] = [
   ['wip-lead-time-calculator', 'production_capacity', 'WIP & Lead Time Calculator', 'Tính tồn trong quy trình, tốc độ xử lý hoặc thời gian hoàn thành theo định luật Little.', 'Hourglass', 'local', 'throughput wip lead time little'],
   ['actual-standard-variance', 'kpi_diagnostics', 'Actual vs Standard Variance', 'So thực tế với định mức theo nhóm và đánh dấu chênh lệch vượt ngưỡng.', 'GitCompare', 'local', 'thực tế kế hoạch variance hiệu suất'],
   ['partition-freshness-audit', 'data_quality', 'Partition & Freshness Audit', 'Tìm ngày thiếu phân vùng, ngày ít dòng và ngày cuối có dữ liệu.', 'CalendarRange', 'local', 'pipeline phân vùng ngày thiếu freshness etl'],
+  ['forecast-compare','forecast','So sánh mô hình','Xếp hạng 23 mô hình theo sai số trên các kỳ cuối.','GitCompare','local','auto forecast backtest mae rmse smape wape'],
+  ['forecast-baseline','forecast','Dự báo cơ sở','Đối chiếu kỳ gần nhất, trung bình lịch sử và Drift.','Activity','local','naive baseline drift'],
+  ['forecast-moving','forecast','Trung bình trượt','So sánh SMA, WMA và trung vị trượt để giảm nhiễu.','BarChart3','local','moving average median'],
+  ['forecast-trend','forecast','Xu hướng và tự hồi quy','Tuyến tính, hàm mũ, logarit, AR(1) và ARIMA(1,1,0).','Activity','local','regression doanh thu trend'],
+  ['forecast-smooth','forecast','San bằng mũ','Dự báo theo mức nền, xu hướng Holt và Holt giảm dần.','Activity','local','exponential smoothing ses damped'],
+  ['forecast-seasonal','forecast','Dự báo mùa vụ','Nhận diện mẫu lặp bằng bốn mô hình, gồm Holt-Winters cộng và nhân.','CalendarRange','local','seasonal chu kỳ tháng tuần'],
+  ['forecast-sparse','forecast','Nhu cầu gián đoạn','Dự báo vật tư ít phát sinh bằng Croston, SBA và TSB.','Layers','local','intermittent demand linh kiện phụ tùng'],
+  ['forecast-ensemble','forecast','Tổ hợp mô hình','Kết hợp ba dự báo bằng trung bình hoặc trung vị.','Combine','local','ensemble blend robust'],
+  ['forecast-stock','forecast','Dự báo tồn kho','Ước tính điểm đặt hàng và thời điểm thiếu hàng.','Layers','local','inventory reorder safety stock'],
+  ['forecast-capacity','forecast','Dự báo tải sản xuất','So nhu cầu với công suất, theo dõi đơn tồn chuyển kỳ.','Factory','local','capacity backlog production'],
+  ['forecast-scenario','forecast','Kịch bản nhu cầu','So sánh nhu cầu cơ sở với kịch bản tăng và giảm theo tỷ lệ.','GitCompare','local','what if scenario sales demand'],
 ]
 
 export const TOOLS: ToolMeta[] = rows.map(([id, group, name, desc, icon, runtime, keywords], i) => ({ id, no: i + 1, group, name, desc, icon, runtime, keywords }))

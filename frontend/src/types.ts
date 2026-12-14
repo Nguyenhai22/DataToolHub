@@ -33,6 +33,7 @@ export type ProductionChartData = {
 export type Download = { url?: string; blob?: Blob; filename: string }
 
 export type Result = {
+  forecast?: {labels:string[];data:number[];future:string[];hold:number;ranked:import('./tools/forecast/models').Candidate[]}
   stats?: [string, string][]
   tables?: TableData[]
   text?: string | null
